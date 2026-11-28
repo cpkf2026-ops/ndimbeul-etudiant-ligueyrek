@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\MediaController;
 use App\Http\Controllers\Api\V1\NewsController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\ProfileController;
+use App\Http\Controllers\Api\V1\StatsController;
 use App\Http\Controllers\Api\V1\UniversityController;
 use Illuminate\Support\Facades\Route;
 
@@ -57,6 +58,9 @@ Route::prefix('v1')->group(function () {
         // Hors garde-fou 'profil.complete' : c'est la route qui le satisfait.
         Route::post('/profile/complete', [ProfileController::class, 'complete']);
     });
+
+    // Chiffres clés de l'accueil (comptés dans la base, publics).
+    Route::get('/stats', [StatsController::class, 'index']);
 
     // --- Universités : routes statiques d'abord, {universite} en dernier ---
     Route::get('/universities', [UniversityController::class, 'index']);

@@ -36,6 +36,8 @@ abstract final class ApiEndpoints {
 
   // News
   static const String news = '/news';
+  /// Chiffres clés de l'accueil (établissements, formations, régions), comptés en base.
+  static const String stats = '/stats';
   static const String veilleEtat = '/veille/etat';
   static String newsDetail(String id) => '/news/$id';
 

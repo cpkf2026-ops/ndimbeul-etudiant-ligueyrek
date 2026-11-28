@@ -928,7 +928,7 @@ class _AiWatchBanner extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Veille IA — mise à jour toutes les 2 h',
+                  'Veille IA — rapide toutes les 5 min, complète toutes les 2 h',
                   style: context.textTheme.titleMedium?.copyWith(
                     fontSize: 13,
                     color: AppColors.primary,

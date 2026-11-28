@@ -155,7 +155,7 @@ class DashboardSectionTitle extends StatelessWidget {
 // Chiffres clés (compteurs animés)
 // -----------------------------------------------------------------------------
 
-class KeyFiguresStrip extends StatelessWidget {
+class KeyFiguresStrip extends ConsumerWidget {
   const KeyFiguresStrip({super.key});
 
   static const _icons = [
@@ -166,16 +166,22 @@ class KeyFiguresStrip extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final numberFormat = NumberFormat.decimalPattern('fr_FR');
     final mobile = context.isMobile;
+    // Vrais chiffres de la base (GET /stats). Pendant le chargement : « … » ; en cas
+    // d'erreur, la bande est masquée plutôt que d'afficher des chiffres inventés.
+    final chiffres = ref.watch(chiffresClesProvider);
+    if (chiffres.hasError && !chiffres.hasValue) return const SizedBox.shrink();
+    final figures = chiffres.valueOrNull;
 
     final tiles = [
-      for (var i = 0; i < kKeyFigures.length; i++)
+      for (var i = 0; i < 4; i++)
         _KeyFigureTile(
-          figure: kKeyFigures[i],
+          figure: figures?[i],
           icon: _icons[i % _icons.length],
           format: numberFormat,
+          libelleAttente: kKeyFigures[i].label,
         ),
     ];
 
@@ -251,8 +257,11 @@ class _KeyFigureTile extends StatelessWidget {
     required this.figure,
     required this.icon,
     required this.format,
+    required this.libelleAttente,
   });
-  final DashboardKeyFigure figure;
+  /// null pendant le chargement des vrais chiffres.
+  final DashboardKeyFigure? figure;
+  final String libelleAttente;
   final IconData icon;
   final NumberFormat format;
 
@@ -275,11 +284,11 @@ class _KeyFigureTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: figure.value.toDouble()),
+                tween: Tween(begin: 0, end: (figure?.value ?? 0).toDouble()),
                 duration: const Duration(milliseconds: 1400),
                 curve: Curves.easeOutCubic,
                 builder: (context, v, _) => Text(
-                  '${format.format(v.round())}${figure.suffix}',
+                  figure == null ? '…' : '${format.format(v.round())}${figure!.suffix}',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 21,
@@ -289,7 +298,7 @@ class _KeyFigureTile extends StatelessWidget {
                 ),
               ),
               Text(
-                figure.label,
+                figure?.label ?? libelleAttente,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -571,7 +580,7 @@ class _KeyDatesCard extends StatelessWidget {
             const _InlineEmpty(
               message:
                   'Aucune échéance confirmée pour le moment. La veille IA '
-                  'cherche toutes les 2 h : une date limite n\'apparaît ici que si '
+                  'cherche en continu : une date limite n\'apparaît ici que si '
                   'elle est écrite dans l\'annonce officielle.',
             ),
           for (var i = 0; i < echeances.length; i++) ...[
@@ -732,14 +741,14 @@ class _TrendingFieldsCard extends StatelessWidget {
             color: _kTeal,
             title: 'Où ça recrute en ce moment',
             subtitle:
-                '$nbOffres offre(s) vérifiée(s) par la veille IA · mise à jour toutes les 2 h',
+                '$nbOffres offre(s) vérifiée(s) par la veille IA · mise à jour toutes les 5 min',
           ),
           const SizedBox(height: 16),
           if (tendances.isEmpty)
             const _InlineEmpty(
               message:
                   'Aucune offre active pour le moment : la veille IA en '
-                  'cherche de nouvelles toutes les 2 h.',
+                  'cherche de nouvelles toutes les 5 min.',
             ),
           for (var i = 0; i < tendances.length; i++)
             Padding(

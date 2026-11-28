@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/di/core_providers.dart';
+import '../../../../core/network/api_endpoints.dart';
 import '../../../jobs/domain/entities/offre_emploi.dart';
 import '../../../jobs/domain/usecases/get_jobs.dart';
 import '../../../jobs/presentation/providers/job_provider.dart';
 import '../../../news/domain/entities/actualite.dart';
 import '../../../news/domain/usecases/get_actualites.dart';
 import '../../../news/presentation/providers/news_provider.dart';
+import '../widgets/dashboard_mock_data.dart';
 import '../widgets/logement_officiel.dart';
 
 /// Une ligne du calendrier de l'accueil : soit une DATE LIMITE vérifiée (écrite
@@ -203,4 +206,19 @@ final dashboardInsightsProvider = FutureProvider<DashboardInsights>((
     nbOffres: offres.where((o) => !o.expiree).length,
     infosLogement: infosLogement.take(3).toList(),
   );
+});
+
+/// Chiffres clés RÉELS de l'accueil (GET /stats, comptés dans la base) : établissements
+/// actifs, formations, régions couvertes. Remplace les valeurs écrites en dur
+/// (« 1 200 formations ») qui ne correspondaient pas au catalogue.
+final chiffresClesProvider = FutureProvider<List<DashboardKeyFigure>>((ref) async {
+  final reponse = await ref.read(dioProvider).get(ApiEndpoints.stats);
+  final donnees = (reponse.data as Map)['data'] as Map;
+  int nombre(String cle) => (donnees[cle] as num?)?.toInt() ?? 0;
+  return [
+    DashboardKeyFigure(value: nombre('etablissements'), suffix: '', label: 'Établissements'),
+    DashboardKeyFigure(value: nombre('formations'), suffix: '', label: 'Formations'),
+    DashboardKeyFigure(value: nombre('regions'), suffix: '', label: 'Régions couvertes'),
+    const DashboardKeyFigure(value: 24, suffix: '/7', label: 'Assistant IA'),
+  ];
 });
