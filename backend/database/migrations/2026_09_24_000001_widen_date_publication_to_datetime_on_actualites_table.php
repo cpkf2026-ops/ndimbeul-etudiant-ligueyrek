@@ -14,11 +14,23 @@ return new class extends Migration
      */
     public function up(): void
     {
-        DB::statement('ALTER TABLE actualites MODIFY date_publication DATETIME NULL');
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE actualites ALTER COLUMN date_publication TYPE timestamp(0) without time zone');
+        } elseif (DB::getDriverName() === 'sqlite') {
+            // SQLite (tests) : typage dynamique, rien à faire.
+        } else {
+            DB::statement('ALTER TABLE actualites MODIFY date_publication DATETIME NULL');
+        }
     }
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE actualites MODIFY date_publication DATE NULL');
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE actualites ALTER COLUMN date_publication TYPE date');
+        } elseif (DB::getDriverName() === 'sqlite') {
+            // SQLite (tests) : rien à faire.
+        } else {
+            DB::statement('ALTER TABLE actualites MODIFY date_publication DATE NULL');
+        }
     }
 };

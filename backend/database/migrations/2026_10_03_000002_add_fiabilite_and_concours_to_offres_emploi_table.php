@@ -20,9 +20,18 @@ return new class extends Migration
             $table->string('fiabilite', 20)->nullable()->after('source');
         });
 
-        DB::statement(
-            "ALTER TABLE offres_emploi MODIFY type ENUM('emploi','stage','alternance','formation','bourse','concours') NOT NULL"
-        );
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE offres_emploi DROP CONSTRAINT IF EXISTS offres_emploi_type_check');
+            DB::statement("ALTER TABLE offres_emploi ADD CONSTRAINT offres_emploi_type_check CHECK (type IN ('emploi','stage','alternance','formation','bourse','concours'))");
+        } elseif (DB::getDriverName() === 'sqlite') {
+            Schema::table('offres_emploi', function (Blueprint $table) {
+                $table->enum('type', ['emploi', 'stage', 'alternance', 'formation', 'bourse', 'concours'])->change();
+            });
+        } else {
+            DB::statement(
+                "ALTER TABLE offres_emploi MODIFY type ENUM('emploi','stage','alternance','formation','bourse','concours') NOT NULL"
+            );
+        }
     }
 
     public function down(): void
@@ -30,9 +39,18 @@ return new class extends Migration
         // Les offres « concours » repassent en « emploi » avant de retirer la valeur
         // de l'énumération (sinon MySQL refuserait la modification).
         DB::table('offres_emploi')->where('type', 'concours')->update(['type' => 'emploi']);
-        DB::statement(
-            "ALTER TABLE offres_emploi MODIFY type ENUM('emploi','stage','alternance','formation','bourse') NOT NULL"
-        );
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE offres_emploi DROP CONSTRAINT IF EXISTS offres_emploi_type_check');
+            DB::statement("ALTER TABLE offres_emploi ADD CONSTRAINT offres_emploi_type_check CHECK (type IN ('emploi','stage','alternance','formation','bourse'))");
+        } elseif (DB::getDriverName() === 'sqlite') {
+            Schema::table('offres_emploi', function (Blueprint $table) {
+                $table->enum('type', ['emploi', 'stage', 'alternance', 'formation', 'bourse'])->change();
+            });
+        } else {
+            DB::statement(
+                "ALTER TABLE offres_emploi MODIFY type ENUM('emploi','stage','alternance','formation','bourse') NOT NULL"
+            );
+        }
 
         Schema::table('offres_emploi', function (Blueprint $table) {
             $table->dropColumn('fiabilite');

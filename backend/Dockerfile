@@ -18,4 +18,6 @@ RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framewor
 
 EXPOSE 10000
 
-CMD php artisan serve --host=0.0.0.0 --port=10000
+# Script de démarrage : migrations sur Neon (+ seeders si RUN_SEEDERS=true), puis serveur.
+RUN sed -i 's/\r$//' docker-start.sh && chmod +x docker-start.sh
+CMD ["sh", "docker-start.sh"]

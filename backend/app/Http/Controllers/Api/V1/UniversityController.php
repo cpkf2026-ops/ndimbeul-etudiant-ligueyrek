@@ -29,7 +29,7 @@ class UniversityController extends Controller
             ->where('statut_actif', true)
             ->dansRegion($request->query('region'))
             ->deType($request->query('type'))
-            ->when($request->query('q'), fn ($q, $terme) => $q->where('nom', 'like', "%{$terme}%"))
+            ->when($request->query('q'), fn ($q, $terme) => $q->whereLike('nom', "%{$terme}%"))
             ->orderBy('nom')
             ->paginate($request->integer('per_page', 20));
 

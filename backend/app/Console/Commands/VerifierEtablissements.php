@@ -28,7 +28,7 @@ class VerifierEtablissements extends Command
             ->get(['nom', 'code_unique', 'region']);
 
         $parRegion = Universite::where('statut_actif', true)
-            ->selectRaw('COALESCE(region, "(non renseignée)") as region, COUNT(*) as total')
+            ->selectRaw("COALESCE(region, '(non renseignée)') as region, COUNT(*) as total")
             ->groupBy('region')
             ->orderBy('region')
             ->get();

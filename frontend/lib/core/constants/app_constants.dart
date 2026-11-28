@@ -46,7 +46,7 @@ abstract final class AppConstants {
     if (_baseUrlDefini.isNotEmpty) return _baseUrlDefini;
     if (!kIsWeb) return 'http://10.0.2.2:8000/api/v1';
     if (Uri.base.port == 8090) return 'http://${Uri.base.host}:8000/api/v1';
-    return '${Uri.base.origin}/api/v1';
+    return 'https://ndimbeul-etudiant-ligueyrek.onrender.com/api/v1';
   }
 
   static const Duration connectTimeout = Duration(seconds: 15);
