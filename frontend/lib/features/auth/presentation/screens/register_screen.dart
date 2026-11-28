@@ -120,7 +120,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       controller: _passwordController,
                       obscureText: true,
                       prefixIcon: Icons.lock_outline_rounded,
-                      validator: Validators.password,
+                      validator: Validators.nouveauMotDePasse,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '8 caractères minimum, avec une majuscule, une minuscule et un chiffre.',
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 16),
                     AuthFormField(

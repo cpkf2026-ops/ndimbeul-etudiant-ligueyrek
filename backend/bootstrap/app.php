@@ -43,8 +43,13 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->render(function (\Illuminate\Validation\ValidationException $e, Request $request) {
             if ($request->is('api/*')) {
+                // `message` = le premier motif réel (« Le mot de passe doit contenir… ») :
+                // l'application l'affiche tel quel ; « Erreur de validation » seul ne disait
+                // pas à l'utilisateur quoi corriger.
+                $premier = collect($e->errors())->flatten()->first();
+
                 return response()->json([
-                    'message' => 'Erreur de validation.',
+                    'message' => $premier ?: 'Erreur de validation.',
                     'errors' => $e->errors(),
                 ], 422);
             }
