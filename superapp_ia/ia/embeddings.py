@@ -16,6 +16,17 @@ _model = None
 _lock = threading.Lock()
 
 
+def disponible():
+    """False quand sentence-transformers n'est pas installé (déploiement léger sur Render
+    gratuit, 512 Mo de RAM) : les appelants passent alors à un calcul sans embeddings."""
+    try:
+        import importlib.util
+
+        return importlib.util.find_spec('sentence_transformers') is not None
+    except Exception:
+        return False
+
+
 def get_model():
     """Charge le modèle sentence-transformers une seule fois (singleton thread-safe)."""
     global _model

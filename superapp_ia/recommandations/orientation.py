@@ -28,7 +28,7 @@ import time
 from django.conf import settings
 from django.utils import timezone
 
-from ia.embeddings import encoder_texte, similarite_cosinus
+from ia.embeddings import disponible as embeddings_disponibles, encoder_texte, similarite_cosinus
 from services import cache, llm_service, tavily_service, texte
 from veille import fiabilite
 
@@ -258,12 +258,14 @@ def _score_semantique(nom_metier, passions):
     """Métier trouvé sur le web (pas de formation associée) : 50 points parce qu'il
     vient d'une recherche sur les passions de l'élève, + jusqu'à 50 selon sa proximité
     de sens avec ces passions (embeddings multilingues déjà utilisés par le scoring)."""
+    if not embeddings_disponibles():
+        return 50  # déploiement léger : pas de bonus de proximité de sens
     similarite = similarite_cosinus(encoder_texte(nom_metier), encoder_texte(' '.join(passions)))
     return 50 + 50 * max(0.0, min(1.0, similarite))
 
 
 def _passion_la_plus_proche(nom_metier, passions):
-    if len(passions) == 1:
+    if len(passions) == 1 or not embeddings_disponibles():
         return passions[0]
     vecteur_metier = encoder_texte(nom_metier)
     return max(passions, key=lambda p: similarite_cosinus(vecteur_metier, encoder_texte(p)))

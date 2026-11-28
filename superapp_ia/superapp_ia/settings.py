@@ -7,7 +7,15 @@ en HTTP interne, avec l'en-tête X-Service-Token (voir services/securite.py).
 from pathlib import Path
 import os
 
+import truststore
 from dotenv import load_dotenv
+
+# Certificats HTTPS vérifiés avec le magasin de Windows (et non la liste fixe de Python) : sur
+# certains réseaux (Wi-Fi d'école, antivirus qui inspecte HTTPS), le certificat racine n'est
+# connu que de Windows, et TOUTES les requêtes (Tavily, Gemini, flux, sites d'emploi) échouaient
+# avec CERTIFICATE_VERIFY_FAILED — la veille ne trouvait alors plus rien. La vérification reste
+# entière : seul le magasin de confiance change. Chargé par Django ET par Celery.
+truststore.inject_into_ssl()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / '.env')
@@ -65,17 +73,33 @@ ASGI_APPLICATION = 'superapp_ia.asgi.application'
 # cache_reponses, recommandations, formations, universites, bourses, frais_scolarite...).
 # Tous les modèles Django qui pointent vers ces tables sont managed=False : c'est
 # Laravel qui possède les migrations, Django ne fait que lire/écrire les lignes.
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.mysql',
-        'NAME': os.getenv('DB_NAME', 'backendpff'),
-        'USER': os.getenv('DB_USER', 'root'),
-        'PASSWORD': os.getenv('DB_PASSWORD', ''),
-        'HOST': os.getenv('DB_HOST', '127.0.0.1'),
-        'PORT': os.getenv('DB_PORT', '3306'),
-        'OPTIONS': {'charset': 'utf8mb4'},
+# DB_ENGINE=postgresql en production (Neon, même base que Laravel sur Render) ; MySQL sinon.
+if os.getenv('DB_ENGINE', 'mysql').strip().lower() in ('postgresql', 'postgres', 'pgsql'):
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': os.getenv('DB_NAME', 'neondb'),
+            'USER': os.getenv('DB_USER', ''),
+            'PASSWORD': os.getenv('DB_PASSWORD', ''),
+            'HOST': os.getenv('DB_HOST', ''),
+            'PORT': os.getenv('DB_PORT', '5432'),
+            'CONN_MAX_AGE': 60,
+            'CONN_HEALTH_CHECKS': True,
+            'OPTIONS': {'sslmode': os.getenv('DB_SSLMODE', 'require')},
+        }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.mysql',
+            'NAME': os.getenv('DB_NAME', 'backendpff'),
+            'USER': os.getenv('DB_USER', 'root'),
+            'PASSWORD': os.getenv('DB_PASSWORD', ''),
+            'HOST': os.getenv('DB_HOST', '127.0.0.1'),
+            'PORT': os.getenv('DB_PORT', '3306'),
+            'OPTIONS': {'charset': 'utf8mb4'},
+        }
+    }
 
 # Aucune app Django "système" (auth/admin/sessions) n'est installée : ce service
 # n'a pas d'interface d'administration ni de comptes utilisateurs propres, et on

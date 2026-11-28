@@ -1,0 +1,12 @@
+venv
+.env
+.env.*
+__pycache__
+*.pyc
+*.log
+logs
+celerybeat-schedule*
+faiss_index
+tests
+*.bat
+*.ps1
