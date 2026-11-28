@@ -15,4 +15,7 @@ if [ "$RUN_SEEDERS" = "true" ]; then
     php artisan db:seed --class=AdminUsersSeeder --force
 fi
 
+# Plusieurs processus PHP : une question au chat qui attend le réveil du service IA
+# (jusqu'à ~70 s) ne bloque plus le reste du site.
+export PHP_CLI_SERVER_WORKERS=4
 exec php artisan serve --host=0.0.0.0 --port="${PORT:-10000}"

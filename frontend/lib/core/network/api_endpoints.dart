@@ -50,6 +50,8 @@ abstract final class ApiEndpoints {
 
   // AI
   static const String aiChat = '/ai/chat';
+  /// Réveil du service IA à l'ouverture de l'application (public, sans réponse attendue).
+  static const String aiReveil = '/ai/reveil';
   static const String aiRecommendations = '/ai/recommendations';
   static const String aiConversations = '/ai/conversations';
   static String aiConversation(String id) => '/ai/conversations/$id';

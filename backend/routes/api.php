@@ -61,6 +61,8 @@ Route::prefix('v1')->group(function () {
 
     // Chiffres clés de l'accueil (comptés dans la base, publics).
     Route::get('/stats', [StatsController::class, 'index']);
+    // Réveil du service IA à l'ouverture de l'application (hébergement gratuit endormi).
+    Route::get('/ai/reveil', [AiProxyController::class, 'reveil'])->middleware('throttle:30,1');
 
     // --- Universités : routes statiques d'abord, {universite} en dernier ---
     Route::get('/universities', [UniversityController::class, 'index']);

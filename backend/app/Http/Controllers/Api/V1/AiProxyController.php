@@ -23,6 +23,20 @@ class AiProxyController extends Controller
     /**
      * POST /api/v1/ai/chat — relai streaming SSE (diagramme de séquence UC04, CDC §9.1).
      */
+    /**
+     * GET /api/v1/ai/reveil — public, appelé à l'ouverture de l'application : réveille le
+     * service IA (endormi sur l'hébergement gratuit) pour qu'il soit prêt à la 1re question.
+     * Au plus une fois par minute vers le service IA, quel que soit le nombre de visiteurs.
+     */
+    public function reveil(): JsonResponse
+    {
+        if (Cache::add('ia:reveil', true, 60)) {
+            $this->django->reveiller();
+        }
+
+        return response()->json(['statut' => 'ok'], 202);
+    }
+
     public function chat(AiChatRequest $request): StreamedResponse
     {
         $utilisateur = $request->user();
@@ -44,7 +58,23 @@ class AiProxyController extends Controller
         ];
 
         return response()->stream(function () use ($payload, $conversation) {
+            // Ligne de commentaire SSE tout de suite : la connexion reste ouverte pendant que
+            // le service IA se réveille (jusqu'à ~70 s sur l'hébergement gratuit).
+            echo ": connexion a l'assistant\n\n";
+            if (ob_get_level() > 0) {
+                ob_flush();
+            }
+            flush();
+
             $body = $this->django->chatStream($payload);
+            if ($body === null) {
+                echo 'data: '.json_encode([
+                    'error' => "L'assistant met du temps à démarrer. Réessaie dans une minute.",
+                ], JSON_UNESCAPED_UNICODE)."\n\n";
+                flush();
+
+                return;
+            }
             $reponseComplete = '';
 
             while (! $body->eof()) {

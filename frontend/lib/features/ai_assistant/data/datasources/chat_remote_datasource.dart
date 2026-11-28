@@ -71,6 +71,11 @@ class ChatRemoteDataSourceImpl implements ChatRemoteDataSource {
     var buffer = '';
     var lastConversationId = conversationId ?? '';
     final sources = <SourceCitee>[];
+    // Flux terminé sans aucun texte (ex. page d'erreur de l'hébergeur pendant le réveil du
+    // service IA) : message clair au lieu d'une bulle vide.
+    var aRecuTexte = false;
+    const sansReponse = "L'assistant n'a pas pu répondre (serveur en cours de démarrage). "
+        'Réessaie dans une minute.';
 
     await for (final chunk in response.data!.stream) {
       buffer += utf8.decode(chunk, allowMalformed: true);
@@ -88,6 +93,10 @@ class ChatRemoteDataSourceImpl implements ChatRemoteDataSource {
         if (dataLines.isEmpty) continue;
 
         if (dataLines == '[DONE]') {
+          if (!aRecuTexte) {
+            yield const ChatStreamEvent.error(sansReponse);
+            return;
+          }
           yield ChatStreamEvent.done(conversationId: lastConversationId, sources: sources);
           return;
         }
@@ -101,6 +110,7 @@ class ChatRemoteDataSourceImpl implements ChatRemoteDataSource {
         }
 
         if (decoded == null) {
+          aRecuTexte = true;
           yield ChatStreamEvent.token(dataLines);
           continue;
         }
@@ -118,17 +128,26 @@ class ChatRemoteDataSourceImpl implements ChatRemoteDataSource {
           return;
         }
         if (decoded['done'] == true || decoded['type'] == 'done') {
+          if (!aRecuTexte) {
+            yield const ChatStreamEvent.error(sansReponse);
+            return;
+          }
           yield ChatStreamEvent.done(conversationId: lastConversationId, sources: sources);
           return;
         }
 
         final token = decoded['token'] ?? decoded['delta'] ?? decoded['content'] ?? decoded['text'];
-        if (token != null) {
+        if (token != null && token.toString().trim().isNotEmpty) {
+          aRecuTexte = true;
           yield ChatStreamEvent.token(token.toString());
         }
       }
     }
 
+    if (!aRecuTexte) {
+      yield const ChatStreamEvent.error(sansReponse);
+      return;
+    }
     yield ChatStreamEvent.done(conversationId: lastConversationId, sources: sources);
   }
 

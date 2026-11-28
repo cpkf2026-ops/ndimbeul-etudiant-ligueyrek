@@ -36,12 +36,50 @@ class DjangoAiClient
         }
     }
 
+    /**
+     * Hébergement gratuit (Render) : le service IA s'endort après ~15 min sans requête. Pendant
+     * son réveil (~20 à 50 s), Render répond 502/503/504 ou une page HTML au lieu de la réponse.
+     * On réessaie alors au lieu de renvoyer ce « vide » à l'application (bulle de chat vide).
+     */
+    private const REVEIL_ESSAIS = 10;
+    private const REVEIL_PAUSE_MS = 7000;
+
+    public static function estEnReveil(Response $reponse): bool
+    {
+        return in_array($reponse->status(), [502, 503, 504], true)
+            || ($reponse->successful() && str_contains((string) $reponse->header('Content-Type'), 'text/html'));
+    }
+
     private function client(): PendingRequest
     {
         return Http::baseUrl($this->baseUrl)
             ->withHeaders(['X-Service-Token' => $this->internalKey])
             ->timeout($this->timeout)
-            ->acceptJson();
+            ->acceptJson()
+            // 502/503/504 pendant le réveil : nouvel essai (la dernière réponse est rendue
+            // telle quelle, sans exception, si le service ne se réveille pas).
+            ->retry(self::REVEIL_ESSAIS, self::REVEIL_PAUSE_MS, function ($exception) {
+                $reponse = $exception->response ?? null;
+
+                return $exception instanceof \Illuminate\Http\Client\ConnectionException
+                    || ($reponse instanceof Response && in_array($reponse->status(), [502, 504], true));
+            }, throw: false);
+    }
+
+    /**
+     * Réveille le service IA (hébergement gratuit endormi) sans attendre sa réponse : la
+     * requête suffit à lancer son démarrage. Appelé à l'ouverture de l'application.
+     */
+    public function reveiller(): void
+    {
+        try {
+            Http::baseUrl($this->baseUrl)
+                ->withHeaders(['X-Service-Token' => $this->internalKey])
+                ->timeout(3)
+                ->get('/internal/health');
+        } catch (\Throwable) {
+            // délai dépassé = le service est en train de démarrer : c'est le but.
+        }
     }
 
     public function chat(array $payload): Response
@@ -53,15 +91,29 @@ class DjangoAiClient
      * Variante streaming SSE : on ouvre la connexion et on relaie le flux
      * brut à Flutter sans attendre la réponse complète (voir AiProxyController).
      */
-    public function chatStream(array $payload): \Psr\Http\Message\StreamInterface
+    public function chatStream(array $payload): ?\Psr\Http\Message\StreamInterface
     {
-        $response = Http::baseUrl($this->baseUrl)
-            ->withHeaders(['X-Service-Token' => $this->internalKey])
-            ->withOptions(['stream' => true])
-            ->timeout($this->timeout)
-            ->post('/internal/chat', $payload);
+        // Réveil du service IA (voir estEnReveil) : jusqu'à ~70 s d'essais avant d'abandonner.
+        for ($essai = 1; $essai <= self::REVEIL_ESSAIS; $essai++) {
+            try {
+                $response = Http::baseUrl($this->baseUrl)
+                    ->withHeaders(['X-Service-Token' => $this->internalKey])
+                    ->withOptions(['stream' => true])
+                    ->timeout($this->timeout)
+                    ->post('/internal/chat', $payload);
+            } catch (\Illuminate\Http\Client\ConnectionException) {
+                $response = null;
+            }
 
-        return $response->toPsrResponse()->getBody();
+            if ($response !== null && ! self::estEnReveil($response) && $response->successful()) {
+                return $response->toPsrResponse()->getBody();
+            }
+            if ($essai < self::REVEIL_ESSAIS) {
+                usleep(self::REVEIL_PAUSE_MS * 1000);
+            }
+        }
+
+        return null; // le contrôleur envoie alors un message d'erreur lisible
     }
 
     public function recommendations(array $payload): Response
