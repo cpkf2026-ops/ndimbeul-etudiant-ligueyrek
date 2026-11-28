@@ -5,6 +5,7 @@ Celery Beat) — pratique pour tester/peupler l'appli tout de suite.
 Usage :
     python manage.py veiller                   # actualités + offres + universités
     python manage.py veiller --planifie         # tâche Windows toutes les 2 h (respecte le verrou)
+    python manage.py veiller --rapide           # veille rapide (sans Tavily) : offres puis actualités
     python manage.py veiller --actualites       # actualités via Tavily + Mistral (module 3)
     python manage.py veiller --actualites-gratuites  # actualités via les sources gratuites
     python manage.py veiller --opportunites     # offres via Tavily + Mistral (module 2)
@@ -25,6 +26,10 @@ class Command(BaseCommand):
             '--planifie', action='store_true',
             help='Passage planifié (tâche Windows toutes les 2 h) : offres + actualités, '
                  'ignoré si un passage a déjà eu lieu il y a moins de 2 h.',
+        )
+        parser.add_argument(
+            '--rapide', action='store_true',
+            help='Veille rapide (celle des 5-10 min) : sources gratuites, sans Tavily, chronométrée.',
         )
         parser.add_argument(
             '--actualites', action='store_true',
@@ -61,6 +66,19 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        if options['rapide']:
+            import time
+            for titre, fonction in (('Offres (emplois, stages...)', opportunites.veille_rapide_opportunites),
+                                    ('Actualités', actualites.veille_rapide_actualites)):
+                self.stdout.write(f'Veille rapide - {titre} en cours...')
+                debut = time.monotonic()
+                stats = fonction()
+                duree = time.monotonic() - debut
+                self.stdout.write(self.style.SUCCESS(
+                    f"  -> {stats.get('creees', 0)} nouveauté(s) ajoutée(s) sur {stats.get('candidats', 0)} "
+                    f"candidat(s), en {duree // 60:.0f} min {duree % 60:.0f} s"))
+            return
+
         if options['planifie']:
             # Lancé toutes les 2 h par le Planificateur de tâches Windows (veille_planifiee.ps1),
             # même quand l'application est fermée. Sans « force » : si Celery Beat vient déjà

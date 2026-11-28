@@ -7,13 +7,18 @@ Moteur de recommandation (PARTIE 8) — deux étapes bien séparées, comme dema
      une filière inaccessible, quel que soit son score sur les autres critères.
 
   2) CLASSEMENT PAR SCORE des formations survivantes, sur 100 points :
-       - Compatibilité série bac (déjà garantie par le filtrage, toujours pleine
-         note pour les survivantes — affichée pour la transparence) .... 30 pts
-       - Métier visé et passions -> domaines d'études (domaines.py) ...... 35 pts
-       - Matières fortes -> domaines d'études ............................ 15 pts
-       - Région cible correspondante ..................................... 10 pts
-       - Bourse disponible ................................................. 5 pts
-       - Préférence public / privé respectée .............................. 5 pts
+       - Métier visé et passions -> domaines d'études (domaines.py) ...... 45 pts
+       - Matières fortes -> domaines où elles servent .................... 20 pts
+       - Moyenne générale face au niveau demandé ......................... 15 pts
+         (moyenne minimale de la fiche si connue, sinon niveau HABITUEL du
+         domaine — estimation, voir EXIGENCE_MOYENNE_ESTIMEE)
+       - Série du bac adaptée au domaine ................................. 10 pts
+         (série acceptée par la fiche si connue, sinon affinité série/domaine)
+       - Région cible correspondante ...................................... 5 pts
+       - Bourse disponible ................................................. 3 pts
+       - Préférence public / privé respectée .............................. 2 pts
+     Les passions pèsent 45 % : le reste du profil (matières, moyenne, série) pèse
+     autant qu'elles, pour qu'une passion seule ne décide pas de tout.
 
 Le champ budget a été volontairement retiré (voir migration
 2026_09_23_000002_drop_budget_add_matieres_fortes_to_profils_lyceens_table) : son poids (15 pts)
@@ -28,13 +33,74 @@ from ia.embeddings import encoder_texte, encoder_textes, similarite_cosinus
 from . import domaines
 from .models import Bourse, Formation
 
-POIDS_SERIE_BAC = 30.0
-POIDS_DOMAINE_PASSIONS = 35.0
-POIDS_MATIERES_FORTES = 15.0
-POIDS_REGION = 10.0
-POIDS_BOURSE = 5.0
+POIDS_DOMAINE_PASSIONS = 45.0
+POIDS_MATIERES_FORTES = 20.0
+POIDS_MOYENNE = 15.0
+POIDS_SERIE_BAC = 10.0
+POIDS_REGION = 5.0
+POIDS_BOURSE = 3.0
 # Préférence public / privé du profil (renseignée par l'élève, longtemps ignorée).
-POIDS_STATUT = 5.0
+POIDS_STATUT = 2.0
+
+# Moyenne HABITUELLEMENT demandée par domaine, quand la fiche n'indique pas de moyenne
+# minimale (cas de toutes les formations au 28/11/2026). ESTIMATION servant seulement au
+# CLASSEMENT (jamais à éliminer une formation) ; elle est présentée comme telle à l'élève.
+# Une moyenne minimale renseignée dans le back-office remplace toujours cette estimation.
+EXIGENCE_MOYENNE_ESTIMEE = {
+    'sante': 14.0, 'aeronautique': 13.0, 'informatique': 12.0, 'genie_civil_btp': 12.0,
+    'industrie_energie': 12.0, 'sciences': 12.0, 'finance_comptabilite': 11.0, 'droit': 11.0,
+    'sciences_politiques': 11.0, 'economie': 11.0,
+}
+EXIGENCE_MOYENNE_PAR_DEFAUT = 10.0
+
+# Séries du bac sénégalais -> domaines où elles préparent le mieux (quand la fiche ne
+# précise pas les séries acceptées).
+_SCIENTIFIQUES = {'sciences', 'sante', 'informatique', 'genie_civil_btp', 'industrie_energie',
+                  'aeronautique', 'agriculture_environnement', 'economie', 'finance_comptabilite'}
+_LITTERAIRES = {'droit', 'lettres_langues', 'communication_journalisme', 'sciences_politiques',
+                'education', 'etudes_islamiques', 'social', 'tourisme_hotellerie'}
+_GESTION = {'gestion_management', 'finance_comptabilite', 'commerce_marketing', 'economie',
+            'douane_commerce_international', 'transport_logistique', 'tourisme_hotellerie'}
+
+
+def _domaines_de_la_serie(serie_bac):
+    s = (serie_bac or '').upper().strip()
+    if s.startswith(('S', 'T', 'F')):
+        return _SCIENTIFIQUES
+    if s.startswith('L'):
+        return _LITTERAIRES
+    if s.startswith(('G', 'STEG')):
+        return _GESTION
+    return set()
+
+
+def moyenne_exigee(formation, domaines_formation):
+    """(moyenne, estimée ?) : la moyenne minimale de la fiche, sinon le niveau habituel
+    du domaine le plus exigeant de la formation."""
+    if getattr(formation, 'moyenne_minimale', None) is not None:
+        return float(formation.moyenne_minimale), False
+    valeurs = [EXIGENCE_MOYENNE_ESTIMEE[d] for d in domaines_formation if d in EXIGENCE_MOYENNE_ESTIMEE]
+    return (max(valeurs) if valeurs else EXIGENCE_MOYENNE_PAR_DEFAUT), True
+
+
+def _score_moyenne(moyenne, exigee):
+    """0 point à 2 points SOUS le niveau demandé, la moitié pile au niveau, tout à 2 points
+    au-dessus : un élève à 9/20 passe derrière pour médecine (≈ 14), pas un élève à 16."""
+    if moyenne is None:
+        return POIDS_MOYENNE / 2
+    part = (float(moyenne) - exigee + 2) / 4
+    return round(POIDS_MOYENNE * max(0.0, min(1.0, part)), 2)
+
+
+def _score_serie(formation, domaines_formation, serie_bac):
+    if not serie_bac:
+        return POIDS_SERIE_BAC / 2
+    if formation.series_acceptees and serie_bac in formation.series_acceptees:
+        return POIDS_SERIE_BAC  # confirmé par la fiche
+    affinite = _domaines_de_la_serie(serie_bac)
+    if not domaines_formation or not affinite:
+        return POIDS_SERIE_BAC / 2
+    return POIDS_SERIE_BAC if domaines_formation & affinite else round(POIDS_SERIE_BAC * 0.3, 2)
 # En dessous de ce nombre de propositions exactes, les domaines voisins complètent la liste.
 MIN_PROPOSITIONS_EXACTES = 3
 
@@ -288,6 +354,10 @@ def generer_recommandations(profil, limite=10, inclure_domaines=False, max_par_e
         deleted_at__isnull=True, universite__statut_actif=True))
     # 1) FILTRAGE ÉLIMINATOIRE — jamais de filière incompatible avec la série ou la moyenne.
     candidats = [f for f in toutes if _est_compatible_serie(f, serie_bac) and _est_compatible_moyenne(f, moyenne)]
+    if serie_bac:
+        # Un bachelier n'entre pas directement en master (il faut une licence avant). Le
+        # doctorat reste possible : en médecine / pharmacie, on y entre juste après le bac.
+        candidats = [f for f in candidats if getattr(f, 'niveau', None) != 'master']
     if inclure_domaines:
         candidats += _candidats_domaines(candidats)
     if not candidats:
@@ -296,7 +366,8 @@ def generer_recommandations(profil, limite=10, inclure_domaines=False, max_par_e
     # 2) PROFIL -> DOMAINES
     poids_pm, termes_pm, inconnus_pm = domaines.domaines_du_profil(
         {'metiers_envisages': profil.get('metiers_envisages'), 'passions': profil.get('passions')})
-    poids_mat, _, inconnus_mat = domaines.domaines_du_profil({'matieres_fortes': profil.get('matieres_fortes')})
+    ensembles_mat, inconnus_mat = domaines.domaines_des_matieres(profil.get('matieres_fortes'))
+    matieres_reconnues = [m for m in (profil.get('matieres_fortes') or []) if m not in inconnus_mat]
     domaines_candidats = [domaines.domaines_du_texte(_texte_formation(c)) for c in candidats]
 
     # Appoint sémantique : seulement pour des termes inconnus du thésaurus, et seulement si le
@@ -343,8 +414,10 @@ def generer_recommandations(profil, limite=10, inclure_domaines=False, max_par_e
         else:
             s_pm = 0.0
         # Matières fortes : même principe ; non renseignées -> score neutre.
-        if poids_mat:
-            s_mat = _part(poids_mat, dc)[0]
+        if ensembles_mat:
+            # Part des matières fortes utiles à cette formation (Maths + Physique pour une
+            # licence d'informatique : 2/2 ; Maths + Français : 1/2).
+            s_mat = sum(1 for e in ensembles_mat if e & dc) / len(ensembles_mat)
             if sim_mat is not None:
                 s_mat = max(s_mat, 0.6 * sim_mat[i])
         elif sim_mat is not None:
@@ -359,10 +432,12 @@ def generer_recommandations(profil, limite=10, inclure_domaines=False, max_par_e
         if getattr(c, 'est_domaine', False):
             s_pm *= 0.9  # une formation détaillée passe avant un simple domaine de fiche, à égalité
         statut = getattr(c.universite, 'type', None)
+        exigee, estimee = moyenne_exigee(c, dc)
         details = {
-            'serie_bac': POIDS_SERIE_BAC,  # garanti par le filtrage ci-dessus
-            'domaine_passions': round(POIDS_DOMAINE_PASSIONS * s_pm, 2),
+            'domaine_passions': round(POIDS_DOMAINE_PASSIONS * min(1.0, s_pm) + (1.0 if s_pm > 1 else 0.0), 2),  # +1 : intitulé = métier visé
             'matieres_fortes': round(POIDS_MATIERES_FORTES * s_mat, 2),
+            'moyenne': _score_moyenne(moyenne, exigee),
+            'serie_bac': _score_serie(c, dc, serie_bac),
             'region': _score_region(c, region_cible, mobilite),
             'bourse': _score_bourse(c, bourses),
             'statut': (POIDS_STATUT if preference in ('public', 'prive') and statut == preference
@@ -381,6 +456,10 @@ def generer_recommandations(profil, limite=10, inclure_domaines=False, max_par_e
                          'termes': termes_pm.get(d, []), 'aucune_exacte': nb_exacts.get(d, 0) == 0}
                         for d, v in voisins] if not communs else [],
             'passion_forte': bool(communs) or (sim_pm is not None and sim_pm[i] >= 0.8),
+            # Pour l'explication : matières fortes utiles à CETTE formation, moyenne demandée.
+            'matieres_utiles': [m for m, e in zip(matieres_reconnues, ensembles_mat) if e & dc],
+            'moyenne_exigee': exigee,
+            'moyenne_estimee': estimee,
         })
 
     resultats.sort(key=lambda r: r['score'], reverse=True)

@@ -181,16 +181,26 @@ GEMINI_DELAI_SECONDES = int(os.getenv('GEMINI_DELAI_SECONDES', '18'))
 
 # --- Redis (broker Celery + cache des réponses fréquentes) ---
 REDIS_URL = os.getenv('REDIS_URL') or os.getenv('CELERY_BROKER_URL', 'redis://localhost:6379/0')
-CACHES = {
-    'default': {
-        'BACKEND': 'django.core.cache.backends.redis.RedisCache',
-        'LOCATION': REDIS_URL,
-        'KEY_PREFIX': 'ndimbeul',
-        'TIMEOUT': 24 * 60 * 60,
-        # Délais courts : si Redis est arrêté, on l'apprend en 1 s au lieu de bloquer.
-        'OPTIONS': {'socket_connect_timeout': 1, 'socket_timeout': 1},
+if os.getenv('REDIS_URL') or os.getenv('CELERY_BROKER_URL'):
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+            'LOCATION': REDIS_URL,
+            'KEY_PREFIX': 'ndimbeul',
+            'TIMEOUT': 24 * 60 * 60,
+            # Délais courts : si Redis est arrêté, on l'apprend en 1 s au lieu de bloquer.
+            'OPTIONS': {'socket_connect_timeout': 1, 'socket_timeout': 1},
+        }
     }
-}
+else:
+    # Aucun Redis configuré (Render gratuit) : cache en mémoire du processus.
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': 'ndimbeul',
+            'TIMEOUT': 24 * 60 * 60,
+        }
+    }
 
 # --- RAG (voir ia/embeddings.py, ia/rag_pipeline.py) ---
 EMBEDDING_MODEL_NAME = os.getenv('EMBEDDING_MODEL_NAME', 'paraphrase-multilingual-MiniLM-L12-v2')
@@ -230,6 +240,8 @@ VEILLE_INTERVAL_HOURS = float(
     os.getenv('VEILLE_INTERVAL_HOURS') or int(os.getenv('VEILLE_INTERVALLE_SECONDES', '7200')) / 3600
 )
 VEILLE_INTERVAL_REDUIT_HOURS = float(os.getenv('VEILLE_INTERVAL_REDUIT_HOURS', '6'))
+# Veille rapide (sources gratuites, sans Tavily) entre deux veilles complètes.
+VEILLE_RAPIDE_MINUTES = int(os.getenv('VEILLE_RAPIDE_MINUTES', '10'))
 # Fichiers « heure du dernier passage » partagés par Celery Beat et la tâche Windows.
 VEILLE_ETAT_DIR = BASE_DIR / 'logs'
 _INTERVALLE_VEILLE_SECONDES = int(VEILLE_INTERVAL_HOURS * 3600)
@@ -241,6 +253,14 @@ CELERY_BEAT_SCHEDULE = {
     'veille-opportunites': {
         'task': 'veille.tasks.veille_opportunites',
         'schedule': _INTERVALLE_VEILLE_SECONDES,
+    },
+    # Veille RAPIDE toutes les VEILLE_RAPIDE_MINUTES : sources gratuites seulement (aucun
+    # crédit Tavily). `expires` : si le worker est occupé (veille complète en cours), le
+    # passage en attente est abandonné au lieu de s'empiler.
+    'veille-rapide': {
+        'task': 'veille.tasks.veille_rapide',
+        'schedule': VEILLE_RAPIDE_MINUTES * 60,
+        'options': {'expires': max(60, VEILLE_RAPIDE_MINUTES * 60 - 60)},
     },
     # La veille quotidienne des universités a été retirée de la planification : elle se
     # déclenchait à chaque démarrage (dizaines de recherches web + LLM) et saturait le PC

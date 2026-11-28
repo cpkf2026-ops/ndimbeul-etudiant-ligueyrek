@@ -15,3 +15,4 @@ beautifulsoup4>=4.12
 tavily-python==0.7.12
 # Vérification des certificats par Windows (sites au certificat incomplet, ex. senjob.com)
 truststore>=0.10
+psycopg[binary]>=3.1

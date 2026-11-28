@@ -8,11 +8,14 @@ class DashboardActuality {
     required this.title,
     required this.category,
     required this.imageUrl,
+    this.sourceUrl,
   });
 
   final String title;
   final String category;
   final String imageUrl;
+  /// Lien de l'article d'origine (null pour l'aperçu de démo).
+  final String? sourceUrl;
 }
 
 class DashboardUniversity {

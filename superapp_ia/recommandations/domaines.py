@@ -164,5 +164,55 @@ def domaines_du_profil(profil):
     return poids, termes, inconnus
 
 
+# Matière forte -> domaines d'études où elle est vraiment utile. Sans cette table, une
+# matière ne menait qu'à son domaine « scolaire » (Maths -> sciences fondamentales) et ne
+# rapportait jamais de point aux formations de métier (informatique, finance, santé…).
+# Clés : débuts de mots normalisés (sans accents, minuscules).
+MATIERES_DOMAINES = {
+    'math': ['sciences', 'informatique', 'finance_comptabilite', 'economie', 'genie_civil_btp',
+             'industrie_energie', 'aeronautique'],
+    'physique': ['sciences', 'industrie_energie', 'genie_civil_btp', 'aeronautique', 'informatique', 'sante'],
+    'chimie': ['sciences', 'sante', 'industrie_energie', 'agriculture_environnement'],
+    'svt': ['sciences', 'sante', 'agriculture_environnement'],
+    'biologie': ['sciences', 'sante', 'agriculture_environnement'],
+    'informatique': ['informatique'],
+    'technologie': ['industrie_energie', 'genie_civil_btp', 'informatique'],
+    'francais': ['lettres_langues', 'droit', 'communication_journalisme', 'education', 'sciences_politiques'],
+    'philo': ['lettres_langues', 'droit', 'sciences_politiques', 'education'],
+    'histoire': ['lettres_langues', 'droit', 'sciences_politiques', 'communication_journalisme', 'tourisme_hotellerie'],
+    'geographie': ['lettres_langues', 'agriculture_environnement', 'transport_logistique', 'tourisme_hotellerie'],
+    'anglais': ['lettres_langues', 'commerce_marketing', 'douane_commerce_international',
+                'tourisme_hotellerie', 'communication_journalisme'],
+    'espagnol': ['lettres_langues', 'tourisme_hotellerie', 'commerce_marketing'],
+    'arabe': ['lettres_langues', 'etudes_islamiques'],
+    'economi': ['economie', 'finance_comptabilite', 'gestion_management', 'commerce_marketing',
+                'douane_commerce_international'],
+    'gestion': ['gestion_management', 'finance_comptabilite', 'commerce_marketing'],
+    'compta': ['finance_comptabilite', 'gestion_management'],
+    'eps': ['sport'],
+    'sport': ['sport'],
+    'dessin': ['arts_design', 'genie_civil_btp'],
+    'art': ['arts_design'],
+    'musique': ['arts_design'],
+}
+
+
+def domaines_des_matieres(matieres):
+    """Une liste d'ensembles de domaines, un par matière forte reconnue (thésaurus + table
+    MATIERES_DOMAINES), et la liste des matières inconnues."""
+    ensembles, inconnues = [], []
+    for matiere in matieres or []:
+        mots = _mots(matiere)
+        trouves = set(domaines_du_texte(matiere))
+        for cle, liste in MATIERES_DOMAINES.items():
+            if any(m.startswith(cle) for m in mots):
+                trouves.update(liste)
+        if trouves:
+            ensembles.append(trouves)
+        else:
+            inconnues.append(matiere)
+    return ensembles, inconnues
+
+
 def libelle(domaine):
     return DOMAINES[domaine][0]

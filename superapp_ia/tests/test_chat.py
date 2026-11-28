@@ -256,7 +256,9 @@ class AllegementTests(TestCase):
     def test_la_veille_des_universites_n_est_plus_planifiee(self):
         from django.conf import settings
         taches = {entree['task'] for entree in settings.CELERY_BEAT_SCHEDULE.values()}
-        self.assertEqual(taches, {'veille.tasks.veille_actualites', 'veille.tasks.veille_opportunites'})
+        self.assertNotIn('veille.tasks.veiller_universites_task', taches)
+        self.assertEqual(taches, {'veille.tasks.veille_actualites', 'veille.tasks.veille_opportunites',
+                                  'veille.tasks.veille_rapide'})
 
 
 class DocumentsImportesTests(TestCase):

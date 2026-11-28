@@ -76,6 +76,12 @@ class VeilleActualitesTests(TestCase):
         # Flux RSS officiels : vides par défaut (aucun appel réseau dans les tests).
         self.flux = mock.patch('veille.actualites.lire_flux_officiels', return_value=[]).start()
         mock.patch('veille.actualites.texte_article', return_value='').start()
+        # Sources gratuites (Google Actualités), lues à chaque passage : simulées, aucun
+        # appel réseau ni modèle dans les tests.
+        self.gratuites = mock.patch(
+            'veille.pipeline.veiller_actualites', return_value={'candidats': 0, 'creees': 0},
+        ).start()
+        mock.patch('veille.pipeline.backfiller_metadonnees_actualites', return_value=0).start()
         self.addCleanup(mock.patch.stopall)
 
     def test_articles_des_flux_officiels_traites_comme_ceux_de_tavily(self):

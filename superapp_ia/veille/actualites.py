@@ -292,39 +292,8 @@ def _nouvelles_stats(requete):
     }
 
 
-def veille_actualites(force=False):
-    """Un passage complet de la veille des actualités. Retourne ses statistiques."""
-    fenetre = commun.fenetre_recherche(NOM, 'day')
-    if not commun.reserver_passage(NOM, force=force):
-        return {'mode': 'ignore', 'raison': commun.raison_ignore()}
-    hors_ligne = commun.passage_hors_ligne(NOM)
-    if hors_ligne:
-        return hors_ligne
-
-    requete = commun.rotation(REQUETES)
-    try:
-        resultats = tavily_service.rechercher(
-            requete, module=NOM, topic='news', time_range=fenetre,
-            include_domains=sources.domaines(sources.ACTUALITES, sources.ORIENTATION),
-            max_results=MAX_RESULTATS, timeout=TAVILY_TIMEOUT_VEILLE_SECONDES,
-        )
-    except tavily_service.TavilyIndisponibleError as exc:
-        logger.warning('Veille actualités : repli sur les sources gratuites (%s)', exc)
-        stats = pipeline.veiller_actualites()
-        pipeline.backfiller_metadonnees_actualites()
-        stats.update(mode='repli_sources_gratuites', raison=str(exc))
-        commun.enregistrer_resultat(NOM, stats)
-        return stats
-
-    stats = _nouvelles_stats(requete)
-    stats['candidats'] = len(resultats)
-    urls_tavily = {commun.normaliser_url(r['url']) for r in resultats}
-    flux = [a for a in lire_flux_officiels() if commun.normaliser_url(a['url']) not in urls_tavily]
-    stats['flux_officiels'] = len(flux)
-
-    nouveaux = _ecarter_deja_connus(resultats + flux, stats)
-    nouveaux = ([a for a in nouveaux if a.get('origine') != 'flux']
-                + [a for a in nouveaux if a.get('origine') == 'flux'][:MAX_FLUX_PAR_PASSAGE])
+def _traiter_articles(nouveaux, stats):
+    """Vérifie, résume (LLM) et enregistre les articles inédits ; met à jour `stats`."""
     a_traiter = [a for a in nouveaux if _verifier_page(a, stats)]
     for article in a_traiter:
         # Article de flux sans résumé utilisable : on lit la page (texte réel de l'article).
@@ -360,6 +329,86 @@ def veille_actualites(force=False):
             stats['doublon'] += 1
             continue
         stats['creees'] += 1
+
+
+def veille_rapide_actualites():
+    """Passage RAPIDE (toutes les VEILLE_RAPIDE_MINUTES) : uniquement les sources gratuites
+    (flux officiels + Google Actualités), sans aucun crédit Tavily. Les articles déjà connus
+    sont écartés AVANT le LLM : un passage sans nouveauté ne coûte que quelques secondes."""
+    if not commun.internet_disponible():
+        return {'mode': 'hors_ligne'}
+    stats = _nouvelles_stats(None)
+    stats['mode'] = 'rapide'
+    flux = lire_flux_officiels()
+    stats['flux_officiels'] = len(flux)
+    stats['candidats'] = len(flux)
+    _traiter_articles(_ecarter_deja_connus(flux, stats)[:MAX_FLUX_PAR_PASSAGE], stats)
+    try:
+        if stats['llm_indisponible']:
+            raise RuntimeError('Ollama indisponible')
+        # Pas de backfiller_metadonnees_actualites() ici : il revérifie images et dates des
+        # articles DÉJÀ publiés (plusieurs minutes) — c'est le travail de la veille complète.
+        gratuites = pipeline.veiller_actualites()
+        stats['creees_sources_gratuites'] = gratuites.get('creees', 0)
+        stats['creees'] += gratuites.get('creees', 0)
+        stats['candidats'] += gratuites.get('candidats', 0)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning('Veille rapide actualités : sources gratuites en échec (%s)', exc)
+    if stats['creees']:
+        pipeline.dedupliquer_actualites_similaires()
+    logger.info('Veille rapide actualités : %s', stats)
+    commun.enregistrer_resultat(f'{NOM}_rapide', stats)
+    return stats
+
+
+def veille_actualites(force=False):
+    """Un passage complet de la veille des actualités. Retourne ses statistiques."""
+    fenetre = commun.fenetre_recherche(NOM, 'day')
+    if not commun.reserver_passage(NOM, force=force):
+        return {'mode': 'ignore', 'raison': commun.raison_ignore()}
+    hors_ligne = commun.passage_hors_ligne(NOM)
+    if hors_ligne:
+        return hors_ligne
+
+    requete = commun.rotation(REQUETES)
+    try:
+        resultats = tavily_service.rechercher(
+            requete, module=NOM, topic='news', time_range=fenetre,
+            include_domains=sources.domaines(sources.ACTUALITES, sources.ORIENTATION),
+            max_results=MAX_RESULTATS, timeout=TAVILY_TIMEOUT_VEILLE_SECONDES,
+        )
+    except tavily_service.TavilyIndisponibleError as exc:
+        logger.warning('Veille actualités : repli sur les sources gratuites (%s)', exc)
+        stats = pipeline.veiller_actualites()
+        pipeline.backfiller_metadonnees_actualites()
+        stats.update(mode='repli_sources_gratuites', raison=str(exc))
+        commun.enregistrer_resultat(NOM, stats)
+        return stats
+
+    stats = _nouvelles_stats(requete)
+    stats['candidats'] = len(resultats)
+    urls_tavily = {commun.normaliser_url(r['url']) for r in resultats}
+    flux = [a for a in lire_flux_officiels() if commun.normaliser_url(a['url']) not in urls_tavily]
+    stats['flux_officiels'] = len(flux)
+
+    nouveaux = _ecarter_deja_connus(resultats + flux, stats)
+    nouveaux = ([a for a in nouveaux if a.get('origine') != 'flux']
+                + [a for a in nouveaux if a.get('origine') == 'flux'][:MAX_FLUX_PAR_PASSAGE])
+    _traiter_articles(nouveaux, stats)
+
+    # Sources gratuites (Google Actualités, plusieurs thèmes) à CHAQUE passage, comme pour les
+    # offres : une seule recherche Tavily par passage (8 à 10 résultats sur un seul thème)
+    # laissait le fil des actualités sans nouveauté pendant des jours. Aucun crédit Tavily.
+    try:
+        if stats['llm_indisponible']:
+            raise RuntimeError('Ollama indisponible')
+        gratuites = pipeline.veiller_actualites()
+        pipeline.backfiller_metadonnees_actualites()
+        stats['creees_sources_gratuites'] = gratuites.get('creees', 0)
+        stats['creees'] += gratuites.get('creees', 0)
+        stats['candidats'] += gratuites.get('candidats', 0)
+    except Exception as exc:  # noqa: BLE001 — la partie Tavily reste enregistrée
+        logger.warning('Veille actualités : sources gratuites en échec (%s)', exc)
 
     logger.info('Veille actualités : %s', stats)
     commun.enregistrer_resultat(NOM, stats)

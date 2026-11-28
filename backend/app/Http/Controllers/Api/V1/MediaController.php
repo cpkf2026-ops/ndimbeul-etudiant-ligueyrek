@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class MediaController extends Controller
@@ -26,12 +27,20 @@ class MediaController extends Controller
             abort(404);
         }
 
-        if (!Storage::disk('public')->exists($path)) {
-            abort(404);
+        if (Storage::disk('public')->exists($path)) {
+            $contenu = Storage::disk('public')->get($path);
+            $type = Storage::disk('public')->mimeType($path) ?: 'application/octet-stream';
+        } else {
+            // Production (Render) : le disque est éphémère, les images sont publiées en base
+            // par la veille IA (table `medias`).
+            $media = DB::table('medias')->where('chemin', $path)->first();
+            if (!$media) {
+                abort(404);
+            }
+            // PostgreSQL (bytea) renvoie un flux, MySQL une chaîne.
+            $contenu = is_resource($media->contenu) ? stream_get_contents($media->contenu) : $media->contenu;
+            $type = $media->type_mime;
         }
-
-        $contenu = Storage::disk('public')->get($path);
-        $type = Storage::disk('public')->mimeType($path) ?: 'application/octet-stream';
 
         return response($contenu, 200, [
             'Content-Type' => $type,

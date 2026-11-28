@@ -12,7 +12,7 @@ import time
 from celery import shared_task
 from django.conf import settings
 
-from . import actualites, commun, opportunites, pipeline
+from . import actualites, commun, opportunites, pipeline, publication
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +37,20 @@ def _reporter_si_demarrage(tache, decalage=0):
     return True
 
 
+def _publier(stats):
+    """Copie les nouveautés vers le site en ligne (Neon) quand un passage en a trouvé.
+    Une panne de publication n'annule jamais le passage (tout reste en base locale et
+    repartira au passage suivant)."""
+    if not publication.configuree():
+        return stats
+    try:
+        stats['publication_en_ligne'] = publication.publier_en_ligne()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning('Publication en ligne impossible : %s', exc)
+        stats['publication_en_ligne'] = {'erreur': str(exc)[:200]}
+    return stats
+
+
 def _reessayer_si_hors_ligne(tache, stats):
     """PC sans Internet (Wi-Fi pas encore connecté…) : nouvel essai dans 15 min au lieu
     d'attendre le créneau suivant de Celery Beat (2 h)."""
@@ -56,6 +70,7 @@ def veille_actualites(self):
     if stats.get('mode') not in ('ignore', 'hors_ligne'):
         pipeline.dedupliquer_actualites_similaires()
         pipeline.archiver_actualites_obsoletes()
+        _publier(stats)
     return stats
 
 
@@ -66,7 +81,39 @@ def veille_opportunites(self):
     expiration des offres dépassées. Retourne les statistiques du passage."""
     if _reporter_si_demarrage(self, decalage=5 * 60):
         return {'mode': 'reporte', 'raison': 'démarrage du PC : passage reporté'}
-    return _reessayer_si_hors_ligne(self, opportunites.veille_opportunites())
+    stats = _reessayer_si_hors_ligne(self, opportunites.veille_opportunites())
+    if stats.get('mode') not in ('ignore', 'hors_ligne'):
+        _publier(stats)
+    return stats
+
+
+@shared_task(bind=True)
+def veille_rapide(self):
+    """Toutes les VEILLE_RAPIDE_MINUTES (10 min) : nouveautés des sources gratuites
+    (sites d'emploi, flux officiels, Google Actualités), offres puis actualités. Aucun
+    crédit Tavily : la recherche Tavily reste réservée à la veille complète (2 h)."""
+    if _reporter_si_demarrage(self, decalage=10 * 60):
+        return {'mode': 'reporte'}
+    from django.core.cache import cache as cache_django
+    # Verrou : jamais deux veilles rapides en même temps (passage plus long que 10 min).
+    try:
+        if not cache_django.add('veille-rapide-en-cours', 1, timeout=settings.VEILLE_RAPIDE_MINUTES * 60):
+            return {'mode': 'ignore', 'raison': 'veille rapide précédente encore en cours'}
+    except Exception:  # noqa: BLE001 — Redis indisponible : on passe sans verrou
+        pass
+    try:
+        stats = {
+            'opportunites': opportunites.veille_rapide_opportunites(),
+            'actualites': actualites.veille_rapide_actualites(),
+        }
+        if any(isinstance(v, dict) and v.get('creees') for v in stats.values()):
+            _publier(stats)
+        return stats
+    finally:
+        try:
+            cache_django.delete('veille-rapide-en-cours')
+        except Exception:  # noqa: BLE001
+            pass
 
 
 @shared_task

@@ -76,6 +76,13 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
   @override
   Widget build(BuildContext context) {
     final unread = ref.watch(notificationsProvider).valueOrNull?.nbNonLues ?? 0;
+    // Nouveautés arrivées toutes seules (veille IA) : petit message, sans recharger la page.
+    ref.listen<int>(nouvellesActualitesProvider, (avant, apres) {
+      final n = apres - (avant ?? 0);
+      if (n > 0 && mounted) {
+        context.showSnack(n == 1 ? '1 nouvelle actualité' : '$n nouvelles actualités');
+      }
+    });
 
     return Scaffold(
       // Visible seulement pour les administrateurs (ajout assisté par l'IA).

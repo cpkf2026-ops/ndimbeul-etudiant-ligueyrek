@@ -37,18 +37,44 @@ final getActualitesUseCaseProvider =
 
 final newsCategoryFilterProvider = StateProvider<CategorieActualite?>((ref) => null);
 
+/// Nombre total d'actualités arrivées toutes seules depuis l'ouverture de l'app :
+/// l'écran l'écoute pour afficher « 2 nouvelles actualités ».
+final nouvellesActualitesProvider = StateProvider<int>((ref) => 0);
+
 class NewsListNotifier extends AsyncNotifier<ActualitePage> {
   @override
   Future<ActualitePage> build() async {
-    // Rechargement automatique (voir kRafraichissementFils) : le minuteur est
-    // réarmé à chaque chargement et annulé si le provider est détruit. Pendant
-    // le rechargement, la liste actuelle reste affichée (pas d'écran vide).
-    final minuteur = Timer(kRafraichissementFils, ref.invalidateSelf);
+    // Vérification automatique des nouveautés (voir kRafraichissementFils), annulée
+    // si le provider est détruit ou reconstruit (changement de catégorie).
+    final minuteur = Timer.periodic(kRafraichissementFils, (_) => _verifierNouveautes());
     ref.onDispose(minuteur.cancel);
     final categorie = ref.watch(newsCategoryFilterProvider);
     final result =
         await ref.read(getActualitesUseCaseProvider).call(GetActualitesParams(categorie: categorie));
     return result.fold((failure) => throw failure, (page) => page);
+  }
+
+  /// Relit la 1re page en silence : les actualités inconnues passent en haut, la liste
+  /// déjà affichée est conservée (pas d'écran vide, pas de retour en haut forcé).
+  Future<void> _verifierNouveautes() async {
+    final actuelle = state.valueOrNull;
+    if (actuelle == null || state.isLoading) return;
+    final result = await ref
+        .read(getActualitesUseCaseProvider)
+        .call(GetActualitesParams(categorie: ref.read(newsCategoryFilterProvider)));
+    result.fold((_) {}, (page) {
+      final apres = state.valueOrNull;
+      if (apres == null || !identical(apres, actuelle)) return; // liste changée entre-temps
+      final connus = actuelle.items.map((a) => a.id).toSet();
+      final nouveaux = page.items.where((a) => !connus.contains(a.id)).length;
+      if (nouveaux == 0) return;
+      final idsPage = page.items.map((a) => a.id).toSet();
+      state = AsyncValue.data(actuelle.copyWith(
+        items: [...page.items, ...actuelle.items.where((a) => !idsPage.contains(a.id))],
+        total: page.total,
+      ));
+      ref.read(nouvellesActualitesProvider.notifier).state += nouveaux;
+    });
   }
 
   Future<void> refresh() async {

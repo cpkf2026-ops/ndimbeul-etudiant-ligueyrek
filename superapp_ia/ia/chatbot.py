@@ -658,6 +658,15 @@ def _formations_pour_bac(question, profil):
         ]
     except DatabaseError:
         return None
+    # Métier ou domaine cité dans la question (« S2, je veux devenir médecin ») : seulement les
+    # formations de ce domaine. Avant, toutes les formations S2 sortaient (informatique, archi…).
+    from recommandations import domaines as module_domaines
+    voulus = module_domaines.domaines_du_texte(question)
+    if voulus:
+        formations = [f for f in formations
+                      if module_domaines.domaines_du_texte(scoring._texte_formation(f)) & voulus]
+        if not formations:
+            return None  # la recherche par domaine (tout le catalogue) prend le relais
     if not formations:
         return None
     # Conditions CONFIRMÉES par la fiche (série acceptée et/ou moyenne minimale atteinte) d'abord.

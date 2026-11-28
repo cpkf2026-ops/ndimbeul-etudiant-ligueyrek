@@ -72,6 +72,13 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
   @override
   Widget build(BuildContext context) {
     final jobsAsync = ref.watch(jobListProvider);
+    // Nouveautés arrivées toutes seules (veille IA) : petit message, sans recharger la page.
+    ref.listen<int>(nouvellesOffresProvider, (avant, apres) {
+      final n = apres - (avant ?? 0);
+      if (n > 0 && mounted) {
+        context.showSnack(n == 1 ? '1 nouvelle offre' : '$n nouvelles offres');
+      }
+    });
     final filters = ref.watch(jobFiltersProvider);
     final hasFilters =
         filters.domaine != null || filters.region != null || filters.type != null;

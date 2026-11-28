@@ -8,6 +8,7 @@ dans les logs), et le service continue de répondre normalement, juste moins vit
 import hashlib
 import logging
 import re
+import time
 import unicodedata
 
 from django.core.cache import cache
@@ -30,19 +31,40 @@ def cle(espace, *parties):
     return f'ia:{espace}:{hashlib.sha256(brut.encode("utf-8")).hexdigest()}'
 
 
+# Coupe-circuit : après un échec, Redis n'est plus interrogé pendant PAUSE_SECONDES. Sans
+# cela, CHAQUE lecture attendait le délai de connexion (~2 s) : 4 à 8 s perdues par question
+# du chat quand Redis est arrêté.
+PAUSE_SECONDES = 60
+_redis_en_pause_jusqu_a = 0.0
+
+
+def _en_pause():
+    return time.monotonic() < _redis_en_pause_jusqu_a
+
+
+def _mettre_en_pause(exc, action):
+    global _redis_en_pause_jusqu_a
+    _redis_en_pause_jusqu_a = time.monotonic() + PAUSE_SECONDES
+    logger.warning('Cache Redis indisponible (%s ignorée, pause de %d s) : %s', action, PAUSE_SECONDES, exc)
+
+
 def lire(cle_cache):
+    if _en_pause():
+        return None
     try:
         return cache.get(cle_cache)
     except Exception as exc:  # Redis arrêté ou injoignable
-        logger.warning('Cache Redis indisponible (lecture ignorée) : %s', exc)
+        _mettre_en_pause(exc, 'lecture')
         return None
 
 
 def ecrire(cle_cache, valeur, ttl_secondes):
+    if _en_pause():
+        return
     try:
         cache.set(cle_cache, valeur, ttl_secondes)
     except Exception as exc:
-        logger.warning('Cache Redis indisponible (écriture ignorée) : %s', exc)
+        _mettre_en_pause(exc, 'écriture')
 
 
 def disponible():

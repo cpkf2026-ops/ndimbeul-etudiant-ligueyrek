@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../app/router/route_paths.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
@@ -39,18 +40,21 @@ class DashboardScreen extends ConsumerWidget {
     // Orientation : lycéens uniquement (visiteurs : visible, la connexion est demandée).
     final voitOrientation = user?.role?.voitOrientation ?? true;
     final horizontal = context.pageHorizontalPadding;
-    // Les 3 dernières actualités réelles (veille IA), sinon l'aperçu de démo.
-    final actusReelles = ref.watch(newsListProvider).valueOrNull?.items;
-    final actualites = (actusReelles == null || actusReelles.isEmpty)
-        ? kMockActualites
-        : [
-            for (final a in actusReelles.take(3))
-              DashboardActuality(
-                title: a.titre,
-                category: a.categorie.label,
-                imageUrl: a.imageUrl ?? '',
-              ),
-          ];
+    // Les 3 actualités RÉELLES les plus récentes (veille IA), en priorité celles qui ont
+    // la vraie image de l'article d'origine. Plus d'aperçu de démo : une fausse actualité
+    // sur l'accueil passait pour une vraie.
+    final actusReelles = ref.watch(newsListProvider).valueOrNull?.items ?? const [];
+    final avecImage = actusReelles.where((a) => (a.imageUrl ?? '').isNotEmpty);
+    final sansImage = actusReelles.where((a) => (a.imageUrl ?? '').isEmpty);
+    final actualites = [
+      for (final a in [...avecImage, ...sansImage].take(3))
+        DashboardActuality(
+          title: a.titre,
+          category: a.categorie.label,
+          imageUrl: a.imageUrl ?? '',
+          sourceUrl: a.sourceUrl,
+        ),
+    ];
 
     const sectionGap = SizedBox(height: 40);
     const titleGap = SizedBox(height: 16);
@@ -140,7 +144,7 @@ class DashboardScreen extends ConsumerWidget {
                                 badge: item.category,
                                 width: double.infinity,
                                 height: 210,
-                                onTap: () => context.go(RoutePaths.news),
+                                onTap: () => _ouvrirActualite(context, item),
                               ),
                           ],
                         ),
@@ -914,12 +918,22 @@ class _HorizontalActualites extends StatelessWidget {
             subtitle: item.category,
             badge: item.category,
             width: 240,
-            onTap: () => context.go(RoutePaths.news),
+            onTap: () => _ouvrirActualite(context, item),
           );
         },
       ),
     );
   }
+}
+
+/// Ouvre l'article d'origine (là où l'info est sortie), sinon le fil d'actualités.
+Future<void> _ouvrirActualite(BuildContext context, DashboardActuality item) async {
+  final url = item.sourceUrl;
+  if (url != null && url.isNotEmpty &&
+      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)) {
+    return;
+  }
+  if (context.mounted) context.go(RoutePaths.news);
 }
 
 class _HorizontalUniversities extends StatelessWidget {

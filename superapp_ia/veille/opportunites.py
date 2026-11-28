@@ -308,6 +308,7 @@ def veille_opportunites(force=False):
         logger.warning('Veille opportunités : repli sur les sources gratuites (%s)', exc)
         stats = pipeline.veiller_offres()
         stats.update(mode='repli_sources_gratuites', raison=str(exc))
+        stats['creees'] = stats.get('creees', 0) + _veiller_sites_directs(stats)
         stats['expirees'] = expirer_opportunites()
         commun.enregistrer_resultat(NOM, stats)
         return stats
@@ -368,18 +369,47 @@ def veille_opportunites(force=False):
     except Exception as exc:  # noqa: BLE001 — la partie Tavily reste enregistrée
         logger.warning('Veille opportunités : sources gratuites en échec (%s)', exc)
 
-    # Sites d'emploi lus directement (robots.txt autorisant les pages d'offres) : nombreuses
-    # offres à jour, données déjà structurées, sans modèle d'IA (voir offres_directes.py).
-    for site in (emploidakar, senjob):
-        try:
-            stats['creees'] += site.veiller(stats)
-        except Exception as exc:  # noqa: BLE001 — une panne d'un site n'arrête pas la veille
-            logger.warning('Veille opportunités : %s en échec (%s)', site.__name__, exc)
+    stats['creees'] += _veiller_sites_directs(stats)
 
     stats['expirees'] = expirer_opportunites()
     logger.info('Veille opportunités : %s', stats)
     commun.enregistrer_resultat(NOM, stats)
     return stats
+
+
+def veille_rapide_opportunites():
+    """Passage RAPIDE (toutes les VEILLE_RAPIDE_MINUTES) : sites d'emploi lus directement
+    (emploidakar, senjob…) + Google Actualités, sans aucun crédit Tavily. Les offres déjà
+    connues sont écartées avant le LLM."""
+    if not commun.internet_disponible():
+        return {'mode': 'hors_ligne'}
+    stats = _nouvelles_stats(None)
+    stats['mode'] = 'rapide'
+    try:
+        gratuites = pipeline.veiller_offres()
+        stats['creees_sources_gratuites'] = gratuites.get('creees', 0)
+        stats['creees'] += gratuites.get('creees', 0)
+        stats['candidats'] += gratuites.get('candidats', 0)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning('Veille rapide opportunités : sources gratuites en échec (%s)', exc)
+    stats['creees'] += _veiller_sites_directs(stats)
+    stats['expirees'] = expirer_opportunites()
+    logger.info('Veille rapide opportunités : %s', stats)
+    commun.enregistrer_resultat(f'{NOM}_rapide', stats)
+    return stats
+
+
+def _veiller_sites_directs(stats):
+    """Sites d'emploi lus directement (robots.txt autorisant les pages d'offres) : nombreuses
+    offres à jour, données déjà structurées, sans modèle d'IA ni Tavily (voir
+    offres_directes.py). Appelé à CHAQUE passage, y compris quand Tavily est indisponible."""
+    creees = 0
+    for site in (emploidakar, senjob):
+        try:
+            creees += site.veiller(stats)
+        except Exception as exc:  # noqa: BLE001 — une panne d'un site n'arrête pas la veille
+            logger.warning('Veille opportunités : %s en échec (%s)', site.__name__, exc)
+    return creees
 
 
 def expirer_opportunites():

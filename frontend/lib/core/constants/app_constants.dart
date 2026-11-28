@@ -24,10 +24,12 @@ const bool kUseMockNews = bool.fromEnvironment('USE_MOCK_NEWS', defaultValue: fa
 /// Repasser en données fictives : `--dart-define=USE_MOCK_JOBS=true`.
 const bool kUseMockJobs = bool.fromEnvironment('USE_MOCK_JOBS', defaultValue: false);
 
-/// Fréquence à laquelle les fils Actualités et Emploi & Stages se rechargent tout
-/// seuls tant que l'app est ouverte. La veille IA côté serveur passe toutes les
-/// 2 h : avec 15 min, une nouveauté apparaît au plus 15 min après son ajout.
-const Duration kRafraichissementFils = Duration(minutes: 5);
+/// Fréquence à laquelle les fils Actualités et Emploi & Stages vérifient tout seuls
+/// s'il y a des nouveautés, tant que l'app est ouverte. La veille IA rapide passe
+/// toutes les 5-10 min : une nouveauté apparaît donc au plus 1 min après son ajout,
+/// sans tirer la page. Seule la 1re page est relue (requête légère) et les
+/// nouveautés sont ajoutées EN HAUT, sans perdre les pages déjà chargées.
+const Duration kRafraichissementFils = Duration(minutes: 1);
 
 abstract final class AppConstants {
   static const String appName = 'Ndimbeul-Etudiant';
@@ -46,7 +48,8 @@ abstract final class AppConstants {
     if (_baseUrlDefini.isNotEmpty) return _baseUrlDefini;
     if (!kIsWeb) return 'http://10.0.2.2:8000/api/v1';
     if (Uri.base.port == 8090) return 'http://${Uri.base.host}:8000/api/v1';
-    return 'https://ndimbeul-etudiant-ligueyrek.onrender.com/api/v1';
+    // Site en ligne (Cloudflare) : construit avec --dart-define=API_BASE_URL=https://…onrender.com/api/v1.
+    return '${Uri.base.origin}/api/v1';
   }
 
   static const Duration connectTimeout = Duration(seconds: 15);

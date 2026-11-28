@@ -109,10 +109,20 @@ def justifier_formation(resultat, donnees, profil):
         morceaux.append(f"ouverte aux bacheliers de la série {donnees['serie_bac']}")
     else:
         morceaux.append('aucune série exigée sur sa fiche')
+    if resultat.get('matieres_utiles'):
+        morceaux.append(f"tes points forts ({', '.join(resultat['matieres_utiles'][:2])}) y sont utiles")
     if formation.moyenne_minimale is not None and donnees.get('moyenne') is not None:
         morceaux.append(
             f"ta moyenne ({float(donnees['moyenne']):g}/20) atteint le minimum demandé "
             f"({float(formation.moyenne_minimale):g}/20)"
+        )
+    elif resultat.get('moyenne_estimee') and donnees.get('moyenne') is not None \
+            and resultat.get('moyenne_exigee', 0) > scoring.EXIGENCE_MOYENNE_PAR_DEFAUT:
+        exigee, moyenne = resultat['moyenne_exigee'], float(donnees['moyenne'])
+        morceaux.append(
+            f"domaine exigeant (souvent autour de {exigee:g}/20, à confirmer) : "
+            + ("ta moyenne de " + f"{moyenne:g}/20 est un atout" if moyenne >= exigee
+               else f"avec {moyenne:g}/20, prévois un dossier solide ou une alternative")
         )
     # 3. Les préférences respectées.
     if details['region'] and not profil['mobilite'] and donnees.get('ville'):

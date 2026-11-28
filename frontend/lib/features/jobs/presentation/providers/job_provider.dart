@@ -58,14 +58,17 @@ class JobFilters {
 
 final jobFiltersProvider = StateProvider<JobFilters>((ref) => const JobFilters());
 
+/// Nombre total d'offres arrivées toutes seules depuis l'ouverture de l'app :
+/// l'écran l'écoute pour afficher « 3 nouvelles offres ».
+final nouvellesOffresProvider = StateProvider<int>((ref) => 0);
+
 /// Liste paginée d'offres, réagit aux filtres actifs.
 class JobListNotifier extends AsyncNotifier<JobPage> {
   @override
   Future<JobPage> build() async {
-    // Rechargement automatique (voir kRafraichissementFils) : le minuteur est
-    // réarmé à chaque chargement et annulé si le provider est détruit. Pendant
-    // le rechargement, la liste actuelle reste affichée (pas d'écran vide).
-    final minuteur = Timer(kRafraichissementFils, ref.invalidateSelf);
+    // Vérification automatique des nouveautés (voir kRafraichissementFils), annulée
+    // si le provider est détruit ou reconstruit (changement de filtre).
+    final minuteur = Timer.periodic(kRafraichissementFils, (_) => _verifierNouveautes());
     ref.onDispose(minuteur.cancel);
     final filters = ref.watch(jobFiltersProvider);
     final result = await ref.read(getJobsUseCaseProvider).call(
@@ -76,6 +79,30 @@ class JobListNotifier extends AsyncNotifier<JobPage> {
           ),
         );
     return result.fold((failure) => throw failure, (page) => page);
+  }
+
+  /// Relit la 1re page en silence : les offres inconnues passent en haut, les pages
+  /// déjà chargées (défilement) sont conservées.
+  Future<void> _verifierNouveautes() async {
+    final actuelle = state.valueOrNull;
+    if (actuelle == null || state.isLoading) return;
+    final filters = ref.read(jobFiltersProvider);
+    final result = await ref.read(getJobsUseCaseProvider).call(
+          GetJobsParams(domaine: filters.domaine, region: filters.region, type: filters.type),
+        );
+    result.fold((_) {}, (page) {
+      final apres = state.valueOrNull;
+      if (apres == null || !identical(apres, actuelle)) return; // liste changée entre-temps
+      final connus = actuelle.items.map((j) => j.id).toSet();
+      final nouveaux = page.items.where((j) => !connus.contains(j.id)).length;
+      if (nouveaux == 0) return;
+      final idsPage = page.items.map((j) => j.id).toSet();
+      state = AsyncValue.data(actuelle.copyWith(
+        items: [...page.items, ...actuelle.items.where((j) => !idsPage.contains(j.id))],
+        total: page.total,
+      ));
+      ref.read(nouvellesOffresProvider.notifier).state += nouveaux;
+    });
   }
 
   Future<void> loadMore() async {
