@@ -88,6 +88,14 @@ if os.getenv('DB_ENGINE', 'mysql').strip().lower() in ('postgresql', 'postgres',
             'OPTIONS': {'sslmode': os.getenv('DB_SSLMODE', 'require')},
         }
     }
+    # Laravel crée des colonnes `json` (pas `jsonb`) sur PostgreSQL. Django 4.2 n'empêche le
+    # décodage automatique de psycopg 3 QUE pour `jsonb` : les `json` arrivaient déjà en
+    # liste/dict et JSONField plantait (TypeError dans json.loads) — chat et recommandations
+    # en erreur sur Render. On les laisse en texte, comme Django l'attend.
+    import psycopg
+    from psycopg.types.string import TextLoader
+
+    psycopg.adapters.register_loader('json', TextLoader)
 else:
     DATABASES = {
         'default': {
