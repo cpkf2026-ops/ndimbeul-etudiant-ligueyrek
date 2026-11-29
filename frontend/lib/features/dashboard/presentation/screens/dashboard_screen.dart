@@ -503,37 +503,6 @@ class _HeroBackground extends StatelessWidget {
   }
 }
 
-class _HeroBadge extends StatelessWidget {
-  const _HeroBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(100),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
-      ),
-      child: const Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.auto_awesome_rounded, size: 13, color: AppColors.accent),
-          SizedBox(width: 6),
-          Text(
-            "Plateforme d'orientation n°1 au Sénégal",
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _HeroStacked extends StatelessWidget {
   const _HeroStacked({required this.height});
   final double height;
@@ -575,8 +544,6 @@ class _HeroStacked extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
-                            const _HeroBadge(),
-                            const SizedBox(height: 10),
                             AppTypography.heroTitle(
                               straight: 'Trouvez votre voie,',
                               accent: 'ensemble.',
@@ -669,8 +636,6 @@ class _HeroWide extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const _HeroBadge(),
-                            const SizedBox(height: 16),
                             AppTypography.heroTitle(
                               straight: 'Trouvez votre voie,',
                               accent: 'ensemble.',
