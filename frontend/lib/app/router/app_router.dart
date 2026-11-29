@@ -5,6 +5,7 @@ import '../../features/auth/presentation/providers/auth_provider.dart';
 import '../../features/auth/presentation/screens/auth_required_screen.dart';
 import '../../features/auth/presentation/screens/complete_profile_screen.dart';
 import '../../features/auth/presentation/screens/forgot_password_screen.dart';
+import '../../features/auth/presentation/screens/connexion_sociale_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/dashboard/presentation/screens/dashboard_screen.dart';
@@ -76,6 +77,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         RoutePaths.login,
         RoutePaths.register,
         RoutePaths.forgotPassword,
+        RoutePaths.connexionSociale,
       ];
       final isPublic = publicRoutes.contains(loc);
 
@@ -157,6 +159,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: RoutePaths.register,
         builder: (context, state) =>
             RegisterScreen(prefilledEmail: state.extra as String?),
+      ),
+      GoRoute(
+        path: RoutePaths.connexionSociale,
+        builder: (context, state) => ConnexionSocialeScreen(
+          code: state.uri.queryParameters['code'],
+          erreur: state.uri.queryParameters['erreur'],
+        ),
       ),
       GoRoute(
         path: RoutePaths.forgotPassword,

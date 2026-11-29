@@ -7,6 +7,8 @@ abstract final class RoutePaths {
   static const String login = '/login';
   static const String register = '/register';
   static const String forgotPassword = '/forgot-password';
+  /// Retour de Google / Facebook / Microsoft (code à échanger).
+  static const String connexionSociale = '/connexion-sociale';
 
   // Complétion de profil obligatoire (connecté, mais profilComplete == false)
   static const String completeProfile = '/complete-profile';

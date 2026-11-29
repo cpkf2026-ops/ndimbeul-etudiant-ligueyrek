@@ -6,6 +6,7 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../shared/extensions/context_extensions.dart';
 import '../providers/auth_provider.dart';
+import '../widgets/boutons_connexion_sociale.dart';
 import '../widgets/auth_form_field.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -153,6 +154,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             )
                           : const Text('Créer mon compte'),
                     ),
+                    // « Continuer avec Google / Facebook / Microsoft » (services configurés seulement).
+                    const BoutonsConnexionSociale(),
                     const SizedBox(height: 16),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,

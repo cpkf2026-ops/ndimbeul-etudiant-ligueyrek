@@ -20,5 +20,12 @@ class AppServiceProvider extends ServiceProvider
         if ($this->app->environment('production')) {
             URL::forceScheme('https');
         }
+
+        // « Continuer avec Microsoft » (Outlook, Hotmail, comptes d'école) : fournisseur
+        // Socialite communautaire, branché sur l'événement de Socialite.
+        \Illuminate\Support\Facades\Event::listen(
+            \SocialiteProviders\Manager\SocialiteWasCalled::class,
+            [\SocialiteProviders\Microsoft\MicrosoftExtendSocialite::class, 'handle'],
+        );
     }
 }

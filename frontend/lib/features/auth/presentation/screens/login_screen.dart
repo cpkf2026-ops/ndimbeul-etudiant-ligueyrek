@@ -13,6 +13,7 @@ import '../../../../shared/extensions/context_extensions.dart';
 import '../../../../shared/widgets/brand_illustration.dart';
 import '../../../../shared/widgets/responsive_layout.dart';
 import '../providers/auth_provider.dart';
+import '../widgets/boutons_connexion_sociale.dart';
 import '../widgets/auth_form_field.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -505,6 +506,8 @@ class _LoginFormBody extends StatelessWidget {
                   : const Text('Se connecter'),
             ),
           ),
+          // « Continuer avec Google / Facebook / Microsoft » (services configurés seulement).
+          const BoutonsConnexionSociale(),
         ],
       ),
     );

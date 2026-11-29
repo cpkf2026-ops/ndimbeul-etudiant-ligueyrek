@@ -32,6 +32,12 @@ abstract interface class AuthRemoteDataSource {
   Future<UserModel?> getCurrentUser();
 
   Future<void> forgotPassword({required String email});
+
+  /// Services de connexion configurés côté serveur (google, facebook, microsoft).
+  Future<List<String>> fournisseursSociaux();
+
+  /// Échange le code reçu au retour de Google/Facebook/Microsoft contre la session.
+  Future<UserModel> loginSocial({required String code});
 }
 
 /// Implémentation réelle — appelle `/api/v1/auth/*` sur Laravel.
@@ -73,6 +79,32 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       if (e.response?.statusCode == 401) {
         throw const AccountNotFoundException();
       }
+      throw _mapError(e);
+    }
+  }
+
+  @override
+  Future<List<String>> fournisseursSociaux() async {
+    try {
+      final response = await _dio.get(ApiEndpoints.socialFournisseurs);
+      return ((response.data as Map<String, dynamic>)['data'] as List).map((e) => e.toString()).toList();
+    } on DioException {
+      return const []; // pas de boutons plutôt qu'une erreur sur l'écran de connexion
+    }
+  }
+
+  @override
+  Future<UserModel> loginSocial({required String code}) async {
+    try {
+      final response = await _dio.post(ApiEndpoints.socialEchange, data: {'code': code});
+      final data = response.data as Map<String, dynamic>;
+      final accessToken = data['access_token'] as String;
+      await _storage.saveTokens(accessToken: accessToken, refreshToken: accessToken);
+      final user = UserModel.fromJson(data['utilisateur'] as Map<String, dynamic>);
+      if (user.role != null) await _storage.saveRole(user.role!.name);
+      await _memoriser(user);
+      return user;
+    } on DioException catch (e) {
       throw _mapError(e);
     }
   }

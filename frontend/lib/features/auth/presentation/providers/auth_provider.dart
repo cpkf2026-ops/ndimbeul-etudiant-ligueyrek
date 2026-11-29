@@ -23,6 +23,11 @@ final authRemoteDataSourceProvider = Provider<AuthRemoteDataSource>((ref) {
   return AuthRemoteDataSourceImpl(dio: ref.watch(dioProvider), storage: storage);
 });
 
+/// Services de connexion sociale configurés (boutons affichés sur Connexion / Inscription).
+final fournisseursSociauxProvider = FutureProvider<List<String>>(
+  (ref) => ref.watch(authRepositoryProvider).fournisseursSociaux(),
+);
+
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return AuthRepositoryImpl(
     remoteDataSource: ref.watch(authRemoteDataSourceProvider),
@@ -115,6 +120,23 @@ class AuthNotifier extends AsyncNotifier<User?> {
     return result.fold(
       (failure) => failure,
       (user) {
+        state = AsyncValue.data(user);
+        return null;
+      },
+    );
+  }
+
+  /// Retour de « Continuer avec Google / Facebook / Microsoft » : échange du code.
+  Future<Failure?> loginSocial(String code) async {
+    state = const AsyncValue.loading();
+    final result = await ref.read(authRepositoryProvider).loginSocial(code: code);
+    return result.fold(
+      (failure) {
+        state = const AsyncValue.data(null);
+        return failure;
+      },
+      (user) {
+        _justLoggedIn = true;
         state = AsyncValue.data(user);
         return null;
       },

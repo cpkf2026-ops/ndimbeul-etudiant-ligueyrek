@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\MediaController;
 use App\Http\Controllers\Api\V1\NewsController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\ProfileController;
+use App\Http\Controllers\Api\V1\SocialAuthController;
 use App\Http\Controllers\Api\V1\StatsController;
 use App\Http\Controllers\Api\V1\UniversityController;
 use Illuminate\Support\Facades\Route;
@@ -44,6 +45,15 @@ Route::prefix('v1')->group(function () {
         Route::post('/login', [AuthController::class, 'login']);
         Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
         Route::post('/reset-password', [AuthController::class, 'resetPassword']);
+
+        // « Continuer avec Google / Facebook / Microsoft » (voir SocialAuthController).
+        Route::get('/social/fournisseurs', [SocialAuthController::class, 'fournisseurs']);
+        Route::get('/social/{fournisseur}/redirection', [SocialAuthController::class, 'redirection'])
+            ->middleware('throttle:30,1');
+        Route::get('/social/{fournisseur}/retour', [SocialAuthController::class, 'retour'])
+            ->middleware('throttle:30,1');
+        Route::post('/social/echange', [SocialAuthController::class, 'echange'])
+            ->middleware('throttle:30,1');
 
         Route::middleware('auth:sanctum')->group(function () {
             Route::post('/logout', [AuthController::class, 'logout']);

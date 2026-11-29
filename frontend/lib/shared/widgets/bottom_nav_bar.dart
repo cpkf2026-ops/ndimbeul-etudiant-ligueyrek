@@ -67,9 +67,22 @@ const List<NavDestination> kMainNavDestinations = [
   ),
 ];
 
-/// Au-delà de ce nombre d'entrées, les dernières passent dans un bouton « Plus »
-/// (rien n'est retiré : tout reste accessible comme sur le PC).
-const int kMaxOngletsMobile = 6;
+/// Onglets visibles dans la barre du téléphone (le reste passe dans « Plus », rien n'est
+/// retiré : tout reste accessible comme sur le PC). 4 onglets + « Plus » : à 6 onglets,
+/// les libellés étaient trop serrés.
+///   Accueil · Emploi (ou Orientation pour un lycéen, qui n'a pas Emploi) · Assistant · Actualités
+const int _brancheAccueil = 0, _brancheOrientation = 1, _brancheEmploi = 4,
+    _brancheActualites = 5, _brancheAssistant = 6;
+
+List<int> _ongletsBarre(List<NavDestination> toutes) {
+  bool dispo(int b) => toutes.any((d) => d.branchIndex == b);
+  return [
+    if (dispo(_brancheAccueil)) _brancheAccueil,
+    if (dispo(_brancheEmploi)) _brancheEmploi else if (dispo(_brancheOrientation)) _brancheOrientation,
+    if (dispo(_brancheAssistant)) _brancheAssistant,
+    if (dispo(_brancheActualites)) _brancheActualites,
+  ];
+}
 
 /// Libellés courts pour le téléphone (le sidebar du PC garde les libellés longs).
 const Map<String, String> _libellesCourts = {
@@ -132,11 +145,12 @@ class BottomNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final toutes = mainNavDestinationsFor(role);
-    // Trop d'entrées pour la barre : les premières + un bouton « Plus » pour le reste.
-    final debordement = toutes.length > kMaxOngletsMobile;
-    final autres = debordement ? toutes.sublist(kMaxOngletsMobile - 1) : <NavDestination>[];
+    // 4 onglets choisis (voir _ongletsBarre) + un bouton « Plus » pour le reste.
+    final barre = _ongletsBarre(toutes);
+    final autres = [for (final d in toutes) if (!barre.contains(d.branchIndex)) d];
+    final debordement = autres.isNotEmpty;
     final destinations = [
-      ...(debordement ? toutes.sublist(0, kMaxOngletsMobile - 1) : toutes),
+      for (final b in barre) toutes.firstWhere((d) => d.branchIndex == b),
       if (debordement)
         NavDestination(
           icon: Icons.more_horiz_rounded,

@@ -214,6 +214,14 @@ class MockAuthRemoteDataSource implements AuthRemoteDataSource {
     await Future.delayed(const Duration(milliseconds: 500));
   }
 
+  // Mode démo : pas de connexion Google/Facebook/Microsoft (aucun bouton affiché).
+  @override
+  Future<List<String>> fournisseursSociaux() async => const [];
+
+  @override
+  Future<UserModel> loginSocial({required String code}) async =>
+      throw const ServerException(message: 'Connexion sociale indisponible en mode démo.');
+
   Future<void> _persistSession(UserModel user) async {
     _currentSessionUser = user;
     await _storage.saveTokens(

@@ -25,4 +25,8 @@ abstract interface class AuthRepository {
   Future<Result<User?>> getCurrentUser();
 
   Future<Result<void>> forgotPassword({required String email});
+
+  Future<List<String>> fournisseursSociaux();
+
+  Future<Result<User>> loginSocial({required String code});
 }

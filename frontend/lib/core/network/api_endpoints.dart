@@ -5,6 +5,10 @@ abstract final class ApiEndpoints {
   // Auth
   static const String register = '/auth/register';
   static const String login = '/auth/login';
+  /// « Continuer avec Google / Facebook / Microsoft » (voir SocialAuthController côté Laravel).
+  static const String socialFournisseurs = '/auth/social/fournisseurs';
+  static const String socialEchange = '/auth/social/echange';
+  static String socialRedirection(String fournisseur) => '/auth/social/$fournisseur/redirection';
   static const String refresh = '/auth/refresh';
   static const String logout = '/auth/logout';
   static const String forgotPassword = '/auth/forgot-password';
