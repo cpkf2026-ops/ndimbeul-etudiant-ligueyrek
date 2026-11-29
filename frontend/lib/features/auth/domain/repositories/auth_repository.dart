@@ -28,5 +28,5 @@ abstract interface class AuthRepository {
 
   Future<List<String>> fournisseursSociaux();
 
-  Future<Result<User>> loginSocial({required String code});
+  Future<Result<({User utilisateur, bool doitChoisirMotDePasse})>> loginSocial({required String code});
 }

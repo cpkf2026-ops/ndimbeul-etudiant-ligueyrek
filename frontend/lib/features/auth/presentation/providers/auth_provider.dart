@@ -127,20 +127,22 @@ class AuthNotifier extends AsyncNotifier<User?> {
   }
 
   /// Retour de « Continuer avec Google / Facebook / Microsoft » : échange du code.
-  Future<Failure?> loginSocial(String code) async {
-    state = const AsyncValue.loading();
+  /// Renvoie l'échec éventuel, et si l'utilisateur doit choisir son mot de passe Ndimbeul
+  /// (compte tout juste créé par le service). L'état n'est mis à jour qu'APRÈS ce choix
+  /// (voir [terminerConnexionSociale]) : sinon le routeur quitterait l'écran tout de suite.
+  Future<({Failure? echec, bool doitChoisirMotDePasse, User? utilisateur})> loginSocial(String code) async {
     final result = await ref.read(authRepositoryProvider).loginSocial(code: code);
     return result.fold(
-      (failure) {
-        state = const AsyncValue.data(null);
-        return failure;
-      },
-      (user) {
-        _justLoggedIn = true;
-        state = AsyncValue.data(user);
-        return null;
-      },
+      (failure) => (echec: failure, doitChoisirMotDePasse: false, utilisateur: null),
+      (r) => (echec: null, doitChoisirMotDePasse: r.doitChoisirMotDePasse, utilisateur: r.utilisateur),
     );
+  }
+
+  /// Fin de la connexion sociale : l'utilisateur devient connecté (le routeur l'envoie
+  /// vers l'accueil, ou vers « Compléter mon profil » pour un nouveau compte).
+  void terminerConnexionSociale(User utilisateur) {
+    _justLoggedIn = true;
+    state = AsyncValue.data(utilisateur);
   }
 
   Future<void> logout() async {

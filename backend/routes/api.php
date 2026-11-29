@@ -67,6 +67,8 @@ Route::prefix('v1')->group(function () {
         Route::put('/profile/me', [ProfileController::class, 'update']);
         // Hors garde-fou 'profil.complete' : c'est la route qui le satisfait.
         Route::post('/profile/complete', [ProfileController::class, 'complete']);
+        // Mot de passe Ndimbeul choisi après une 1re connexion Google/Facebook/Microsoft.
+        Route::post('/profile/mot-de-passe', [SocialAuthController::class, 'choisirMotDePasse']);
     });
 
     // Chiffres clés de l'accueil (comptés dans la base, publics).

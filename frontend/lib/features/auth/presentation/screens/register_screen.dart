@@ -125,7 +125,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      '8 caractères minimum, avec une majuscule, une minuscule et un chiffre.',
+                      '6 caractères minimum (lettres, chiffres ou symboles, comme vous voulez).',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 16),

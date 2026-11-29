@@ -50,12 +50,13 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<List<String>> fournisseursSociaux() => _remoteDataSource.fournisseursSociaux();
 
   @override
-  Future<Result<User>> loginSocial({required String code}) async {
+  Future<Result<({User utilisateur, bool doitChoisirMotDePasse})>> loginSocial({required String code}) async {
     if (!await _networkInfo.isConnected) {
       return const Left(Failure.network());
     }
     try {
-      return Right((await _remoteDataSource.loginSocial(code: code)).toEntity());
+      final r = await _remoteDataSource.loginSocial(code: code);
+      return Right((utilisateur: r.utilisateur.toEntity(), doitChoisirMotDePasse: r.doitChoisirMotDePasse));
     } on UnauthorizedException catch (e) {
       return Left(Failure.unauthorized(message: e.message));
     } on ServerException catch (e) {

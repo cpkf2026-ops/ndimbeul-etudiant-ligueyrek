@@ -37,7 +37,7 @@ abstract interface class AuthRemoteDataSource {
   Future<List<String>> fournisseursSociaux();
 
   /// Échange le code reçu au retour de Google/Facebook/Microsoft contre la session.
-  Future<UserModel> loginSocial({required String code});
+  Future<({UserModel utilisateur, bool doitChoisirMotDePasse})> loginSocial({required String code});
 }
 
 /// Implémentation réelle — appelle `/api/v1/auth/*` sur Laravel.
@@ -94,7 +94,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }
 
   @override
-  Future<UserModel> loginSocial({required String code}) async {
+  Future<({UserModel utilisateur, bool doitChoisirMotDePasse})> loginSocial({required String code}) async {
     try {
       final response = await _dio.post(ApiEndpoints.socialEchange, data: {'code': code});
       final data = response.data as Map<String, dynamic>;
@@ -103,7 +103,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       final user = UserModel.fromJson(data['utilisateur'] as Map<String, dynamic>);
       if (user.role != null) await _storage.saveRole(user.role!.name);
       await _memoriser(user);
-      return user;
+      return (utilisateur: user, doitChoisirMotDePasse: data['doit_choisir_mot_de_passe'] == true);
     } on DioException catch (e) {
       throw _mapError(e);
     }

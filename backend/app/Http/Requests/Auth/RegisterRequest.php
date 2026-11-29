@@ -23,21 +23,20 @@ class RegisterRequest extends FormRequest
     }
 
     /**
-     * Mot de passe : 8 caractères minimum, au moins une minuscule, une majuscule et un
-     * chiffre. Règles écrites une à une (et non Password::min()->mixedCase()) pour que
-     * chaque refus ait un message clair en français, affiché tel quel dans l'application.
+     * Mot de passe : n'importe quel format (lettres, chiffres, symboles, majuscules ou non —
+     * chacun choisit le sien), seulement 6 caractères minimum. Avant, une majuscule et un
+     * chiffre étaient exigés et des inscriptions échouaient.
      */
     public static function reglesMotDePasse(): array
     {
-        return ['required', 'string', 'confirmed', 'min:8', 'regex:/[a-z]/', 'regex:/[A-Z]/', 'regex:/[0-9]/'];
+        return ['required', 'string', 'confirmed', 'min:6', 'max:255'];
     }
 
     public static function messagesMotDePasse(): array
     {
         return [
             'mot_de_passe.required' => 'Le mot de passe est obligatoire.',
-            'mot_de_passe.min' => 'Le mot de passe doit contenir au moins 8 caractères.',
-            'mot_de_passe.regex' => 'Le mot de passe doit contenir au moins une majuscule, une minuscule et un chiffre (ex. : Ndimbeul2026).',
+            'mot_de_passe.min' => 'Le mot de passe doit contenir au moins 6 caractères.',
             'mot_de_passe.confirmed' => 'La confirmation du mot de passe ne correspond pas.',
         ];
     }

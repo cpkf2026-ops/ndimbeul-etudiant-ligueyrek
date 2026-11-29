@@ -91,6 +91,7 @@ class SocialAuthController extends Controller
                 'mot_de_passe' => Hash::make(Str::random(40)),
                 'statut' => 'actif',
                 'profil_complete' => false,
+                'mot_de_passe_choisi' => false,
             ]);
         }
 
@@ -128,8 +129,30 @@ class SocialAuthController extends Controller
         return response()->json([
             'access_token' => $token,
             'token_type' => 'Bearer',
+            // Compte créé avec le service : proposer de choisir un mot de passe Ndimbeul.
+            'doit_choisir_mot_de_passe' => ! $utilisateur->mot_de_passe_choisi,
             'utilisateur' => new UtilisateurResource($utilisateur->load($relation)),
         ]);
+    }
+
+    /**
+     * POST /profile/mot-de-passe {mot_de_passe, mot_de_passe_confirmation} — l'utilisateur
+     * choisit son mot de passe Ndimbeul (après une 1re connexion Google/Facebook/Microsoft),
+     * pour se connecter aussi avec son email et ce mot de passe.
+     */
+    public function choisirMotDePasse(Request $request): JsonResponse
+    {
+        $request->validate(
+            ['mot_de_passe' => \App\Http\Requests\Auth\RegisterRequest::reglesMotDePasse()],
+            \App\Http\Requests\Auth\RegisterRequest::messagesMotDePasse(),
+        );
+
+        $request->user()->forceFill([
+            'mot_de_passe' => Hash::make($request->input('mot_de_passe')),
+            'mot_de_passe_choisi' => true,
+        ])->save();
+
+        return response()->json(['message' => 'Mot de passe enregistré.']);
     }
 
     private function verifierFournisseur(string $fournisseur): void

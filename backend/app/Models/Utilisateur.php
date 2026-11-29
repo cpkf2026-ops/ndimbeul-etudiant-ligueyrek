@@ -27,6 +27,7 @@ class Utilisateur extends Authenticatable implements CanResetPasswordContract
 
     protected $fillable = [
         'nom', 'prenom', 'email', 'mot_de_passe', 'role', 'region', 'statut', 'profil_complete',
+        'mot_de_passe_choisi',
     ];
 
     protected $hidden = [
@@ -39,6 +40,7 @@ class Utilisateur extends Authenticatable implements CanResetPasswordContract
             'email_verifie_le' => 'datetime',
             'date_derniere_connexion' => 'datetime',
             'profil_complete' => 'boolean',
+            'mot_de_passe_choisi' => 'boolean',
         ];
     }
 

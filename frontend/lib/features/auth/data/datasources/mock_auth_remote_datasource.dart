@@ -219,7 +219,7 @@ class MockAuthRemoteDataSource implements AuthRemoteDataSource {
   Future<List<String>> fournisseursSociaux() async => const [];
 
   @override
-  Future<UserModel> loginSocial({required String code}) async =>
+  Future<({UserModel utilisateur, bool doitChoisirMotDePasse})> loginSocial({required String code}) async =>
       throw const ServerException(message: 'Connexion sociale indisponible en mode démo.');
 
   Future<void> _persistSession(UserModel user) async {

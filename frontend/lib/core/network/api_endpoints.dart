@@ -8,6 +8,8 @@ abstract final class ApiEndpoints {
   /// « Continuer avec Google / Facebook / Microsoft » (voir SocialAuthController côté Laravel).
   static const String socialFournisseurs = '/auth/social/fournisseurs';
   static const String socialEchange = '/auth/social/echange';
+  /// Mot de passe Ndimbeul choisi après une 1re connexion Google/Facebook/Microsoft.
+  static const String choisirMotDePasse = '/profile/mot-de-passe';
   static String socialRedirection(String fournisseur) => '/auth/social/$fournisseur/redirection';
   static const String refresh = '/auth/refresh';
   static const String logout = '/auth/logout';

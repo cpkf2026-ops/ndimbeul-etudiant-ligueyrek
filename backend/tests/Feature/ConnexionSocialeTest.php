@@ -91,6 +91,40 @@ class ConnexionSocialeTest extends TestCase
         $this->postJson('/api/v1/auth/social/echange', ['code' => $code])->assertUnauthorized();
     }
 
+    public function test_apres_google_on_choisit_un_mot_de_passe_puis_on_se_connecte_avec(): void
+    {
+        $this->simulerGoogle('awa.diop@gmail.com');
+        $code = $this->codeDepuisRedirection($this->get('/api/v1/auth/social/google/retour?code=x'));
+        $reponse = $this->postJson('/api/v1/auth/social/echange', ['code' => $code])
+            ->assertOk()
+            ->assertJsonPath('doit_choisir_mot_de_passe', true);
+        $token = $reponse->json('access_token');
+
+        // N'importe quel format : ici des minuscules seulement.
+        $this->withToken($token)->postJson('/api/v1/profile/mot-de-passe', [
+            'mot_de_passe' => 'monsecret',
+            'mot_de_passe_confirmation' => 'monsecret',
+        ])->assertOk();
+
+        $this->assertTrue((bool) Utilisateur::where('email', 'awa.diop@gmail.com')->value('mot_de_passe_choisi'));
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/v1/auth/login', ['email' => 'awa.diop@gmail.com', 'mot_de_passe' => 'monsecret'])
+            ->assertOk()->assertJsonStructure(['access_token']);
+    }
+
+    public function test_un_mot_de_passe_simple_est_accepte_a_l_inscription(): void
+    {
+        $this->postJson('/api/v1/auth/register', [
+            'prenom' => 'Fatou', 'nom' => 'Sarr', 'email' => 'fatou@example.com',
+            'mot_de_passe' => 'fatou12', 'mot_de_passe_confirmation' => 'fatou12',
+        ])->assertCreated();
+
+        $this->postJson('/api/v1/auth/register', [
+            'prenom' => 'Khady', 'nom' => 'G', 'email' => 'khady@example.com',
+            'mot_de_passe' => 'abc', 'mot_de_passe_confirmation' => 'abc',
+        ])->assertStatus(422)->assertJsonPath('message', 'Le mot de passe doit contenir au moins 6 caractères.');
+    }
+
     public function test_annulation_chez_le_service(): void
     {
         $url = $this->get('/api/v1/auth/social/google/retour?error=access_denied')->headers->get('Location');
