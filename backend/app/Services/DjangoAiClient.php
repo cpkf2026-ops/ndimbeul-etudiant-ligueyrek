@@ -91,14 +91,24 @@ class DjangoAiClient
      * Variante streaming SSE : on ouvre la connexion et on relaie le flux
      * brut à Flutter sans attendre la réponse complète (voir AiProxyController).
      */
-    public function chatStream(array $payload): ?\Psr\Http\Message\StreamInterface
+    /**
+     * Réveil du service IA pour le chat : jusqu'à REVEIL_CHAT_SECONDES d'essais. Sur l'offre
+     * gratuite (0,1 processeur), un réveil peut dépasser une minute : 70 s ne suffisaient pas.
+     * $patienter() est appelé avant chaque nouvel essai : le contrôleur envoie alors une ligne
+     * vide au navigateur, sinon l'hébergeur coupe une connexion muette (~100 s).
+     */
+    private const REVEIL_CHAT_SECONDES = 150;
+
+    public function chatStream(array $payload, ?callable $patienter = null): ?\Psr\Http\Message\StreamInterface
     {
-        // Réveil du service IA (voir estEnReveil) : jusqu'à ~70 s d'essais avant d'abandonner.
-        for ($essai = 1; $essai <= self::REVEIL_ESSAIS; $essai++) {
+        $limite = microtime(true) + self::REVEIL_CHAT_SECONDES;
+        do {
             try {
                 $response = Http::baseUrl($this->baseUrl)
                     ->withHeaders(['X-Service-Token' => $this->internalKey])
                     ->withOptions(['stream' => true])
+                    // Service endormi : on le sait en 10 s au lieu d'attendre tout le délai.
+                    ->connectTimeout(10)
                     ->timeout($this->timeout)
                     ->post('/internal/chat', $payload);
             } catch (\Illuminate\Http\Client\ConnectionException) {
@@ -108,10 +118,11 @@ class DjangoAiClient
             if ($response !== null && ! self::estEnReveil($response) && $response->successful()) {
                 return $response->toPsrResponse()->getBody();
             }
-            if ($essai < self::REVEIL_ESSAIS) {
-                usleep(self::REVEIL_PAUSE_MS * 1000);
+            if ($patienter) {
+                $patienter();
             }
-        }
+            usleep(5_000_000);
+        } while (microtime(true) < $limite);
 
         return null; // le contrôleur envoie alors un message d'erreur lisible
     }

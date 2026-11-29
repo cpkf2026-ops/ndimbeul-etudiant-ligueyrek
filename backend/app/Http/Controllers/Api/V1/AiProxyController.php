@@ -66,10 +66,20 @@ class AiProxyController extends Controller
             }
             flush();
 
-            $body = $this->django->chatStream($payload);
+            set_time_limit(0); // le réveil du service IA peut durer jusqu'à ~2,5 min
+
+            // Pendant le réveil du service IA : une ligne de commentaire SSE à chaque essai,
+            // ignorée par l'application mais qui garde la connexion ouverte.
+            $body = $this->django->chatStream($payload, function () {
+                echo ": reveil de l'assistant\n\n";
+                if (ob_get_level() > 0) {
+                    ob_flush();
+                }
+                flush();
+            });
             if ($body === null) {
                 echo 'data: '.json_encode([
-                    'error' => "L'assistant met du temps à démarrer. Réessaie dans une minute.",
+                    'error' => "L'assistant démarre encore. Réessaie dans une minute.",
                 ], JSON_UNESCAPED_UNICODE)."\n\n";
                 flush();
 
