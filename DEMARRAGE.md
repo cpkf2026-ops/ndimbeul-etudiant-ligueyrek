@@ -128,6 +128,31 @@ gratuites). Sans clé, tout fonctionne quand même, sans recherche web.
 
 ## 3. Lancer le projet (à chaque fois)
 
+### Le plus simple : une seule commande
+
+1. Ouvrir **Laragon → Start All** (MySQL).
+2. Dans un terminal :
+   ```powershell
+   cd C:\laragon\www\Ndimbeul-Edu\backend
+   php artisan serve
+   ```
+   Cette commande lance **Laravel ET le service IA Django** (chat, recommandations) :
+   ```
+   INFO  Service IA lancé sur http://127.0.0.1:8001 (journal : superapp_ia/logs/django_serve.log).
+   INFO  Server running on [http://127.0.0.1:8000].
+   ```
+   Si le service IA tourne déjà, elle le réutilise (« Service IA déjà lancé »).
+3. Ouvrir **http://localhost:8000/app/** (version compilée de l'application).
+
+`Ctrl + C` dans ce terminal arrête Laravel et le service IA. La **veille automatique**
+(actualités et offres, lourde pour le PC) reste à part : `superapp_ia\demarrer_veille.bat`.
+
+> Seulement en local (`APP_ENV=local`) : en ligne (Render), le service IA est un service
+> séparé et `php artisan serve` se comporte comme la commande d'origine de Laravel
+> (voir `backend/app/Console/Commands/ServeAvecIa.php`).
+
+### Lancement détaillé (tout, y compris la veille)
+
 Ouvrir **Laragon → Start All** (MySQL), puis **un terminal par commande**.
 Les laisser ouverts tant que vous utilisez l'application.
 
