@@ -52,11 +52,11 @@ abstract final class AppConstants {
     return '${Uri.base.origin}/api/v1';
   }
 
-  /// Hébergement gratuit (Render) : un serveur endormi met ~30 à 60 s à se réveiller. Avec
+  /// Hébergement gratuit (Render) : un serveur endormi met ~30 à 90 s à se réveiller (mesuré : 85 s). Avec
   /// 15 s / 30 s, les pages (Universités, Actualités…) échouaient pendant ce réveil alors que
   /// le serveur allait répondre quelques secondes plus tard.
-  static const Duration connectTimeout = Duration(seconds: 90);
-  static const Duration receiveTimeout = Duration(seconds: 90);
+  static const Duration connectTimeout = Duration(seconds: 150);
+  static const Duration receiveTimeout = Duration(seconds: 150);
 
   static const int defaultPageSize = 20;
 

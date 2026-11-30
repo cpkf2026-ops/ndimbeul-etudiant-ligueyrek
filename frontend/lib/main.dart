@@ -17,7 +17,7 @@ void main() {
 /// pour qu'il soit prêt quand l'utilisateur pose sa première question.
 void _reveillerAssistant() {
   unawaited(
-    Dio(BaseOptions(baseUrl: AppConstants.baseUrl, connectTimeout: const Duration(seconds: 90)))
+    Dio(BaseOptions(baseUrl: AppConstants.baseUrl, connectTimeout: const Duration(seconds: 150)))
         .get<void>(ApiEndpoints.aiReveil)
         .then<void>((_) {}, onError: (_) {}),
   );
