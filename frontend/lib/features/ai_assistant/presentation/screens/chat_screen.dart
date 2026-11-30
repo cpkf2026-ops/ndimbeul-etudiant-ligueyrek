@@ -192,9 +192,32 @@ class _ChatInputBar extends StatelessWidget {
                 child: LoadingDots(),
               )
             else
-              IconButton(
-                onPressed: onSend,
-                icon: const Icon(Icons.send_rounded, color: AppColors.primary),
+              // Bouton d'envoi bien visible (rond vert), grisé tant que la zone est vide.
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: controller,
+                builder: (context, valeur, _) {
+                  final vide = valeur.text.trim().isEmpty;
+                  return Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Material(
+                      color: vide ? AppColors.border : AppColors.primary,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: vide ? null : onSend,
+                        child: Padding(
+                          padding: const EdgeInsets.all(11),
+                          child: Icon(
+                            Icons.send_rounded,
+                            size: 22,
+                            color: vide ? AppColors.textSecondary : Colors.white,
+                            semanticLabel: 'Envoyer',
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
           ],
         ),

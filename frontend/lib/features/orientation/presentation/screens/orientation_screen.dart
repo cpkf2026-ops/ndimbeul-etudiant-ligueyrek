@@ -7,6 +7,7 @@ import '../../../../shared/extensions/context_extensions.dart';
 import '../../../../shared/widgets/app_logo_button.dart';
 import '../../../../shared/widgets/skeleton_loader.dart';
 import '../../../profile/domain/entities/profil_academique.dart';
+import '../../../../shared/widgets/bouton_actualiser.dart';
 import '../../../profile/presentation/providers/profile_provider.dart';
 
 /// Hub Orientation — accessible depuis l'onglet 2 de la navigation
@@ -26,7 +27,10 @@ class OrientationScreen extends ConsumerWidget {
           padding: EdgeInsets.all(8),
           child: AppLogoButton(size: 32),
         ),
-        title: const Text('Orientation'),
+        title: const Text('Orientation (recommandations)'),
+        actions: [
+          BoutonActualiser(onActualiser: () => ref.invalidate(profileProvider)),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(20),

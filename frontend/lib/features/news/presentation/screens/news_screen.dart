@@ -19,6 +19,7 @@ import '../../../../shared/widgets/skeleton_loader.dart';
 import '../../domain/entities/actualite.dart';
 import '../../domain/entities/app_notification.dart';
 import '../providers/news_provider.dart';
+import '../../../../shared/widgets/bouton_actualiser.dart';
 import '../providers/veille_etat_provider.dart';
 
 /// Couleur + icône par catégorie d'actualité.
@@ -123,6 +124,18 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
                         )
                       : null,
                   actions: [
+                    HeaderIconButton(
+                      icon: Icons.refresh_rounded,
+                      tooltip: 'Actualiser la page',
+                      onTap: () => actualiserPage(context, () {
+                        if (_tab == 0) {
+                          ref.invalidate(veilleEtatProvider);
+                          ref.invalidate(newsListProvider);
+                        } else {
+                          ref.invalidate(notificationsProvider);
+                        }
+                      }),
+                    ),
                     // La cloche ouvre les notifications (et y revient au fil si on y est déjà).
                     HeaderIconButton(
                       icon: Icons.notifications_rounded,

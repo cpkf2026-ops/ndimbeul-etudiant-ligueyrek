@@ -8,6 +8,7 @@ import '../../../../shared/extensions/context_extensions.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/skeleton_loader.dart';
 import '../../domain/entities/recommandation.dart';
+import '../../../../shared/widgets/bouton_actualiser.dart';
 import '../providers/recommendation_provider.dart';
 
 class RecommendationsScreen extends ConsumerWidget {
@@ -19,7 +20,12 @@ class RecommendationsScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Mes recommandations')),
+      appBar: AppBar(
+        title: const Text('Mes recommandations'),
+        actions: [
+          BoutonActualiser(onActualiser: () => ref.invalidate(recommendationsProvider)),
+        ],
+      ),
       body: recommendationsAsync.when(
         loading: () => const Padding(
           padding: EdgeInsets.all(16),

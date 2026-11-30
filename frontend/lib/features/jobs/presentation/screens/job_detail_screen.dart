@@ -13,6 +13,7 @@ import '../../../../shared/widgets/skeleton_loader.dart';
 import '../../domain/entities/offre_emploi.dart';
 import '../providers/job_provider.dart';
 import '../widgets/job_card.dart' show CompanyLogo;
+import '../../../../shared/widgets/bouton_actualiser.dart';
 import '../widgets/job_type_style.dart';
 
 class JobDetailScreen extends ConsumerWidget {
@@ -82,6 +83,7 @@ class _JobDetailBody extends ConsumerWidget {
                   job: job,
                   onBack: () => Navigator.of(context).maybePop(),
                   onFavorite: () => _toggleFavorite(context, ref),
+                  onActualiser: () => actualiserPage(context, () => ref.invalidate(jobDetailProvider(job.id))),
                 ),
               ),
               SliverToBoxAdapter(
@@ -252,11 +254,13 @@ class _DetailHeader extends StatelessWidget {
     required this.job,
     required this.onBack,
     required this.onFavorite,
+    required this.onActualiser,
   });
 
   final OffreEmploi job;
   final VoidCallback onBack;
   final VoidCallback onFavorite;
+  final VoidCallback onActualiser;
 
   @override
   Widget build(BuildContext context) {
@@ -310,6 +314,8 @@ class _DetailHeader extends StatelessWidget {
                       children: [
                         _RoundButton(icon: Icons.arrow_back_rounded, onTap: onBack),
                         const Spacer(),
+                        _RoundButton(icon: Icons.refresh_rounded, onTap: onActualiser),
+                        const SizedBox(width: 8),
                         _RoundButton(
                           icon: job.estFavori
                               ? Icons.bookmark_rounded

@@ -17,6 +17,10 @@ import '../theme/page_transitions.dart';
 /// [StatefulShellRoute.indexedStack] — seul le nombre d'entrées affichées
 /// diffère selon la largeur d'écran (voir kMainNavDestinations vs
 /// kSidebarNavDestinations dans shared/widgets).
+
+/// Branche de l'Assistant IA (voir kSidebarNavDestinations).
+const int _brancheAssistant = 6;
+
 class MainShell extends ConsumerWidget {
   const MainShell({super.key, required this.navigationShell});
 
@@ -73,7 +77,8 @@ class MainShell extends ConsumerWidget {
             ),
           ],
         ),
-        floatingActionButton: const AiFloatingButton(),
+        // Pas de bouton robot sur la page de l'Assistant : il cachait le bouton d'envoi.
+        floatingActionButton: navigationShell.currentIndex == _brancheAssistant ? null : const AiFloatingButton(),
       );
     }
 
@@ -87,7 +92,7 @@ class MainShell extends ConsumerWidget {
         onTap: onTap,
         role: user?.role,
       ),
-      floatingActionButton: const AiFloatingButton(),
+      floatingActionButton: navigationShell.currentIndex == _brancheAssistant ? null : const AiFloatingButton(),
     );
   }
 }

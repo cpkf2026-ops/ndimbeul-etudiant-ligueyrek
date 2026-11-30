@@ -14,6 +14,7 @@ import '../../../../shared/widgets/source_badge.dart';
 import '../../domain/entities/formation.dart';
 import '../../domain/entities/universite.dart';
 import '../providers/formation_provider.dart';
+import '../../../../shared/widgets/bouton_actualiser.dart';
 import '../providers/university_provider.dart';
 
 class UniversityDetailScreen extends ConsumerWidget {
@@ -66,6 +67,14 @@ class _UniversityDetailBody extends StatelessWidget {
           expandedHeight: 220,
           pinned: true,
           backgroundColor: AppColors.primary,
+          actions: [
+            Consumer(
+              builder: (context, ref, _) => BoutonActualiser(
+                couleur: Colors.white,
+                onActualiser: () => ref.invalidate(universityDetailProvider(universite.id)),
+              ),
+            ),
+          ],
           flexibleSpace: FlexibleSpaceBar(
             background: Stack(
               fit: StackFit.expand,

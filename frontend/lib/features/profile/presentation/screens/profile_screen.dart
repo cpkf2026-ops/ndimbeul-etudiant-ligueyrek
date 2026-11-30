@@ -14,6 +14,7 @@ import '../../domain/entities/profil_academique.dart';
 import '../../domain/entities/profil_diplome.dart';
 import '../../domain/entities/profil_etudiant.dart';
 import '../../domain/entities/profil_lyceen.dart';
+import '../../../../shared/widgets/bouton_actualiser.dart';
 import '../providers/profile_provider.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -33,6 +34,10 @@ class ProfileScreen extends ConsumerWidget {
         ),
         title: const Text('Mon profil'),
         actions: [
+          BoutonActualiser(onActualiser: () {
+            ref.invalidate(profileProvider);
+            ref.invalidate(favoriteFormationsProvider);
+          }),
           IconButton(
             tooltip: 'Se déconnecter',
             icon: const Icon(Icons.logout_rounded),

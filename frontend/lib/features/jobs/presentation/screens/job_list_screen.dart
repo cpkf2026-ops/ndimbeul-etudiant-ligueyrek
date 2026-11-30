@@ -18,6 +18,7 @@ import '../../../../shared/widgets/skeleton_loader.dart';
 import '../../domain/entities/offre_emploi.dart';
 import '../providers/job_provider.dart';
 import '../widgets/job_card.dart';
+import '../../../../shared/widgets/bouton_actualiser.dart';
 import '../widgets/job_type_style.dart';
 
 class JobListScreen extends ConsumerStatefulWidget {
@@ -105,6 +106,11 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
                   subtitle: 'Les meilleures opportunités au Sénégal, vérifiées et mises à jour '
                       'chaque jour.',
                   actions: [
+                    HeaderIconButton(
+                      icon: Icons.refresh_rounded,
+                      tooltip: 'Actualiser la page',
+                      onTap: () => actualiserPage(context, () => ref.invalidate(jobListProvider)),
+                    ),
                     HeaderIconButton(
                       icon: Icons.bookmark_rounded,
                       tooltip: 'Offres suivies',

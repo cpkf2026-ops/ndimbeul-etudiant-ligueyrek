@@ -23,7 +23,8 @@ const List<NavDestination> kSidebarNavDestinations = [
   NavDestination(
     icon: Icons.explore_outlined,
     activeIcon: Icons.explore_rounded,
-    label: 'Orientation',
+    // Libellé explicite : c'est ici que l'élève obtient ses recommandations.
+    label: 'Orientation (recommandations)',
     branchIndex: 1,
   ),
   NavDestination(
@@ -167,8 +168,9 @@ class SidebarNav extends StatelessWidget {
                                   : AppColors.textSecondary,
                             ),
                             const SizedBox(width: 12),
-                            Text(
+                            Flexible(child: Text(
                               dest.label,
+                              softWrap: true,
                               style: Theme.of(context).textTheme.bodyLarge
                                   ?.copyWith(
                                     color: selected
@@ -177,7 +179,7 @@ class SidebarNav extends StatelessWidget {
                                     fontWeight: selected
                                         ? FontWeight.w700
                                         : FontWeight.w500,
-                                  ),
+                                  )),
                             ),
                           ],
                         ),

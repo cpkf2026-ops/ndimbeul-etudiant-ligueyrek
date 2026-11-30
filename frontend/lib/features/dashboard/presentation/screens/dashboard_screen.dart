@@ -20,6 +20,8 @@ import '../../../../shared/widgets/section_reveal.dart';
 import '../../../../shared/widgets/stat_card.dart';
 import '../../../news/presentation/providers/news_provider.dart';
 import '../widgets/dashboard_mock_data.dart';
+import '../../../../shared/widgets/bouton_actualiser.dart';
+import '../providers/dashboard_insights_provider.dart';
 import '../widgets/dashboard_sections.dart';
 
 /// Accueil — bannière hero avec recherche, chiffres clés, accès rapides,
@@ -394,6 +396,26 @@ class _TopBar extends StatelessWidget {
                   ],
                 ),
               ],
+            ),
+          ),
+          // ↻ Actualiser l'accueil (chiffres, actualités, tendances, notifications).
+          Consumer(
+            builder: (context, ref, _) => Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Material(
+                color: AppColors.surface,
+                shape: const CircleBorder(side: BorderSide(color: AppColors.border)),
+                child: IconButton(
+                  tooltip: 'Actualiser la page',
+                  icon: const Icon(Icons.refresh_rounded, color: AppColors.textPrimary),
+                  onPressed: () => actualiserPage(context, () {
+                    ref.invalidate(chiffresClesProvider);
+                    ref.invalidate(dashboardInsightsProvider);
+                    ref.invalidate(newsListProvider);
+                    ref.invalidate(notificationsProvider);
+                  }),
+                ),
+              ),
             ),
           ),
           if (isGuest) ...[

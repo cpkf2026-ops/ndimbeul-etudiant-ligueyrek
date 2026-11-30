@@ -68,19 +68,22 @@ const List<NavDestination> kMainNavDestinations = [
 ];
 
 /// Onglets visibles dans la barre du téléphone (le reste passe dans « Plus », rien n'est
-/// retiré : tout reste accessible comme sur le PC). 4 onglets + « Plus » : à 6 onglets,
-/// les libellés étaient trop serrés.
-///   Accueil · Emploi (ou Orientation pour un lycéen, qui n'a pas Emploi) · Assistant · Actualités
+/// retiré : tout reste accessible comme sur le PC). À 6 onglets, les libellés étaient trop
+/// serrés :
+///   - étudiant, diplômé, visiteur : Accueil · Emploi · Assistant · Actualités · Plus
+///   - lycéen (pas d'Emploi)       : Accueil · Orientation (recommandations) · Assistant · Plus
+///     (Actualités dans « Plus » : place pour la 2e ligne « (recommandations) »)
 const int _brancheAccueil = 0, _brancheOrientation = 1, _brancheEmploi = 4,
     _brancheActualites = 5, _brancheAssistant = 6;
 
 List<int> _ongletsBarre(List<NavDestination> toutes) {
   bool dispo(int b) => toutes.any((d) => d.branchIndex == b);
+  final avecEmploi = dispo(_brancheEmploi);
   return [
     if (dispo(_brancheAccueil)) _brancheAccueil,
-    if (dispo(_brancheEmploi)) _brancheEmploi else if (dispo(_brancheOrientation)) _brancheOrientation,
+    if (avecEmploi) _brancheEmploi else if (dispo(_brancheOrientation)) _brancheOrientation,
     if (dispo(_brancheAssistant)) _brancheAssistant,
-    if (dispo(_brancheActualites)) _brancheActualites,
+    if (avecEmploi && dispo(_brancheActualites)) _brancheActualites,
   ];
 }
 
@@ -88,7 +91,13 @@ List<int> _ongletsBarre(List<NavDestination> toutes) {
 const Map<String, String> _libellesCourts = {
   'Emploi & Stages': 'Emploi',
   'Assistant IA': 'Assistant',
+  // Dans la barre : « Orientation » + « (recommandations) » en 2e ligne (voir build).
+  'Orientation (recommandations)': 'Orientation',
 };
+
+/// Libellé complet dans le menu « Plus » (la place ne manque pas).
+String _libelleMenuPlus(NavDestination dest) =>
+    dest.branchIndex == _brancheOrientation ? 'Orientation (recommandations)' : dest.label;
 
 /// Entrées mobiles pour [role] : la MÊME liste que le sidebar du PC.
 List<NavDestination> mainNavDestinationsFor(UserRole? role) => [
@@ -129,7 +138,7 @@ class BottomNavBar extends StatelessWidget {
                   dest.branchIndex == currentIndex ? dest.activeIcon : dest.icon,
                   color: dest.branchIndex == currentIndex ? AppColors.primary : AppColors.textSecondary,
                 ),
-                title: Text(dest.label),
+                title: Text(_libelleMenuPlus(dest)),
                 selected: dest.branchIndex == currentIndex,
                 onTap: () {
                   Navigator.of(sheetContext).pop();
@@ -209,6 +218,17 @@ class BottomNavBar extends StatelessWidget {
                                   : FontWeight.w500,
                             ),
                       ),
+                      if (dest.branchIndex == _brancheOrientation)
+                        Text(
+                          '(recommandations)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 9,
+                            height: 1.1,
+                            color: selected ? AppColors.primary : AppColors.textSecondary,
+                          ),
+                        ),
                     ],
                   ),
                 ),

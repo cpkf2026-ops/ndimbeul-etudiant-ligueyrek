@@ -13,6 +13,7 @@ import '../../../../shared/widgets/search_bar_custom.dart';
 import '../../../../shared/widgets/skeleton_loader.dart';
 import '../../domain/entities/universite.dart';
 import '../ouvrir_universite.dart';
+import '../../../../shared/widgets/bouton_actualiser.dart';
 import '../providers/university_provider.dart';
 
 class UniversityListScreen extends ConsumerWidget {
@@ -31,6 +32,7 @@ class UniversityListScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Universités'),
         actions: [
+          BoutonActualiser(onActualiser: () => ref.invalidate(universityListProvider)),
           if (selection.isNotEmpty)
             TextButton(
               onPressed: () => context.push(RoutePaths.universitiesCompare),
