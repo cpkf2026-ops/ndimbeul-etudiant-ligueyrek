@@ -35,6 +35,21 @@ def _generer_explications(resultats, profil):
     return [orientation.justifier_formation(r, donnees, contexte) for r in resultats]
 
 
+NB_RECOMMANDATIONS_MAX = 30
+NB_RECOMMANDATIONS_MIN = 8
+
+
+def _garder_en_lien_avec_le_projet(resultats):
+    """Liste large mais pertinente : toutes les propositions liées aux passions / au métier
+    visé (domaine commun ou voisin), et au moins NB_RECOMMANDATIONS_MIN au total, complétées
+    par les meilleurs scores, pour un profil sans passion reconnue."""
+    en_lien = [r for r in resultats if r.get('passion_forte') or r.get('domaines_communs') or r.get('voisins')]
+    if len(en_lien) >= NB_RECOMMANDATIONS_MIN:
+        return en_lien
+    reste = [r for r in resultats if r not in en_lien]
+    return en_lien + reste[:NB_RECOMMANDATIONS_MIN - len(en_lien)]
+
+
 @csrf_exempt
 @require_http_methods(['POST'])
 def recommendations(request):
@@ -49,8 +64,11 @@ def recommendations(request):
         return JsonResponse({'error': 'Le champ "utilisateur_id" est requis.'}, status=400)
 
     # Catalogue élargi : formations détaillées + établissements qui proposent un domaine d'après
-    # leur fiche ; au plus 2 propositions par établissement pour garder de la variété.
-    resultats = generer_recommandations(profil, limite=8, inclure_domaines=True, max_par_etablissement=2)
+    # leur fiche ; au plus 2 propositions par établissement, pour montrer BEAUCOUP d'universités
+    # qui forment au projet de l'élève (avant : 8 propositions seulement).
+    resultats = generer_recommandations(profil, limite=NB_RECOMMANDATIONS_MAX, inclure_domaines=True,
+                                        max_par_etablissement=2)
+    resultats = _garder_en_lien_avec_le_projet(resultats)
     if not resultats:
         return JsonResponse({'data': [], 'message': 'Aucune formation disponible pour le moment.'})
 

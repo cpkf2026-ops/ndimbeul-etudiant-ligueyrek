@@ -1,6 +1,8 @@
 abstract final class Validators {
-  static final RegExp _emailRegex =
-      RegExp(r'^[\w\.\-]+@[\w\-]+\.[a-zA-Z]{2,}$');
+  // Toute adresse « quelquechose@domaine.extension » : domaines à plusieurs points
+  // (p.niang6@isepat.edu.sn), « + », tirets, majuscules, accents… Avant, seuls les domaines
+  // à UN point passaient : nom@isepat.edu.sn ou nom@ucad.edu.sn étaient refusés.
+  static final RegExp _emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$');
 
   static String? email(String? value) {
     if (value == null || value.trim().isEmpty) {
@@ -12,12 +14,11 @@ abstract final class Validators {
     return null;
   }
 
+  /// Connexion : tout mot de passe non vide est envoyé, c'est le serveur qui vérifie
+  /// (un ancien compte peut avoir un mot de passe d'un autre format).
   static String? password(String? value) {
     if (value == null || value.isEmpty) {
       return 'Le mot de passe est requis';
-    }
-    if (value.length < 6) {
-      return 'Minimum 6 caractères';
     }
     return null;
   }
