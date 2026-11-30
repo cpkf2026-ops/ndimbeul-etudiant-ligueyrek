@@ -102,7 +102,10 @@ class AiProxyController extends Controller
             // (Django persiste aussi côté conversations_ia — double écriture tolérée,
             // la dernière écriture fait foi, cf. schéma "flux utilisateur IA").
             $conversation->ajouterMessage('user', $payload['message']);
-            $conversation->ajouterMessage('assistant', $reponseComplete);
+            // Texte lisible + sources (et non le flux SSE brut, qui s'affichait en code dans
+            // l'historique des conversations).
+            [$texte, $sources] = ConversationIa::texteDepuisFluxSse($reponseComplete);
+            $conversation->ajouterMessage('assistant', $texte, $sources);
         }, 200, [
             'Content-Type' => 'text/event-stream',
             'Cache-Control' => 'no-cache',
@@ -166,6 +169,19 @@ class AiProxyController extends Controller
         $conversation = ConversationIa::where('id', $id)
             ->where('utilisateur_id', $request->user()->id)
             ->firstOrFail();
+
+        // Anciennes réponses enregistrées brutes (flux SSE) : nettoyées à la lecture.
+        $conversation->messages = collect($conversation->messages ?? [])->map(function ($m) {
+            if (($m['role'] ?? null) === 'assistant' && is_string($m['contenu'] ?? null)) {
+                [$texte, $sources] = ConversationIa::texteDepuisFluxSse($m['contenu']);
+                $m['contenu'] = $texte;
+                if (empty($m['sources']) && $sources) {
+                    $m['sources'] = $sources;
+                }
+            }
+
+            return $m;
+        })->all();
 
         return response()->json(['data' => $conversation]);
     }
