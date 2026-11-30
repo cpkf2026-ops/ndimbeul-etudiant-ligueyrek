@@ -4,6 +4,7 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../domain/entities/universite.dart';
+import '../../../../shared/widgets/bouton_retour.dart';
 import '../providers/university_provider.dart';
 
 class UniversityCompareScreen extends ConsumerWidget {
@@ -17,6 +18,7 @@ class UniversityCompareScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        leading: const BoutonRetour(),
         title: const Text('Comparer les universités'),
         actions: [
           if (selection.isNotEmpty)

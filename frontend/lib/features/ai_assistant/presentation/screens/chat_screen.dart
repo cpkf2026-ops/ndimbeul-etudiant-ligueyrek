@@ -7,6 +7,7 @@ import '../../../../shared/extensions/context_extensions.dart';
 import '../../../../shared/widgets/ia_response_card.dart';
 import '../../../../shared/widgets/loading_dots.dart';
 import '../../domain/entities/message_ia.dart';
+import '../../../../shared/widgets/bouton_retour.dart';
 import '../providers/chat_provider.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
@@ -57,6 +58,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        leading: const BoutonRetour(),
         title: const Text('Assistant IA'),
         actions: [
           IconButton(

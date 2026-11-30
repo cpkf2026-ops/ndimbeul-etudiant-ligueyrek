@@ -13,6 +13,7 @@ import '../../../../shared/widgets/responsive_grid.dart';
 import '../../../../shared/widgets/section_reveal.dart';
 import '../../../../shared/widgets/skeleton_loader.dart';
 import '../providers/job_provider.dart';
+import '../../../../shared/widgets/bouton_retour.dart';
 import '../widgets/job_card.dart';
 
 class JobFavoritesScreen extends ConsumerWidget {
@@ -34,7 +35,7 @@ class JobFavoritesScreen extends ConsumerWidget {
               leading: HeaderIconButton(
                 icon: Icons.arrow_back_rounded,
                 tooltip: 'Retour',
-                onTap: () => Navigator.of(context).maybePop(),
+                onTap: () => retourPage(context),
               ),
               eyebrow: 'Mes favoris',
               straightTitle: 'Offres',

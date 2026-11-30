@@ -15,6 +15,7 @@ import '../../domain/entities/formation.dart';
 import '../../domain/entities/universite.dart';
 import '../providers/formation_provider.dart';
 import '../../../../shared/widgets/bouton_actualiser.dart';
+import '../../../../shared/widgets/bouton_retour.dart';
 import '../providers/university_provider.dart';
 
 class UniversityDetailScreen extends ConsumerWidget {
@@ -31,7 +32,7 @@ class UniversityDetailScreen extends ConsumerWidget {
       body: universiteAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => Scaffold(
-          appBar: AppBar(),
+          appBar: AppBar(leading: const BoutonRetour(),),
           body: EmptyState(
             icon: Icons.error_outline_rounded,
             title: 'Université introuvable',
@@ -64,6 +65,7 @@ class _UniversityDetailBody extends StatelessWidget {
     return CustomScrollView(
       slivers: [
         SliverAppBar(
+          leading: const BoutonRetour(couleur: Colors.white),
           expandedHeight: 220,
           pinned: true,
           backgroundColor: AppColors.primary,

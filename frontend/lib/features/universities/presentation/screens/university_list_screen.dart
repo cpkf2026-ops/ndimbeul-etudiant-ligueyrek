@@ -14,6 +14,7 @@ import '../../../../shared/widgets/skeleton_loader.dart';
 import '../../domain/entities/universite.dart';
 import '../ouvrir_universite.dart';
 import '../../../../shared/widgets/bouton_actualiser.dart';
+import '../../../../shared/widgets/bouton_retour.dart';
 import '../providers/university_provider.dart';
 
 class UniversityListScreen extends ConsumerWidget {
@@ -30,6 +31,7 @@ class UniversityListScreen extends ConsumerWidget {
       floatingActionButton: const BoutonAjoutAdmin(libelle: 'Ajouter un établissement', route: RoutePaths.adminAjoutEtablissement),
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        leading: const BoutonRetour(),
         title: const Text('Universités'),
         actions: [
           BoutonActualiser(onActualiser: () => ref.invalidate(universityListProvider)),

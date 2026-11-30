@@ -14,6 +14,7 @@ import '../../domain/entities/offre_emploi.dart';
 import '../providers/job_provider.dart';
 import '../widgets/job_card.dart' show CompanyLogo;
 import '../../../../shared/widgets/bouton_actualiser.dart';
+import '../../../../shared/widgets/bouton_retour.dart';
 import '../widgets/job_type_style.dart';
 
 class JobDetailScreen extends ConsumerWidget {
@@ -31,7 +32,7 @@ class JobDetailScreen extends ConsumerWidget {
         loading: () => const _DetailSkeleton(),
         error: (error, _) => Scaffold(
           backgroundColor: AppColors.background,
-          appBar: AppBar(),
+          appBar: AppBar(leading: const BoutonRetour(),),
           body: EmptyState(
             icon: Icons.search_off_rounded,
             title: 'Offre introuvable',
@@ -81,7 +82,7 @@ class _JobDetailBody extends ConsumerWidget {
               SliverToBoxAdapter(
                 child: _DetailHeader(
                   job: job,
-                  onBack: () => Navigator.of(context).maybePop(),
+                  onBack: () => retourPage(context),
                   onFavorite: () => _toggleFavorite(context, ref),
                   onActualiser: () => actualiserPage(context, () => ref.invalidate(jobDetailProvider(job.id))),
                 ),

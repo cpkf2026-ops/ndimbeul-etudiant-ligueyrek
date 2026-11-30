@@ -7,7 +7,6 @@ import '../../../../core/error/failures.dart';
 import '../../../../features/auth/presentation/providers/auth_provider.dart';
 import '../../../../features/universities/presentation/providers/formation_provider.dart';
 import '../../../../shared/extensions/context_extensions.dart';
-import '../../../../shared/widgets/app_logo_button.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/skeleton_loader.dart';
 import '../../domain/entities/profil_academique.dart';
@@ -15,6 +14,7 @@ import '../../domain/entities/profil_diplome.dart';
 import '../../domain/entities/profil_etudiant.dart';
 import '../../domain/entities/profil_lyceen.dart';
 import '../../../../shared/widgets/bouton_actualiser.dart';
+import '../../../../shared/widgets/bouton_retour.dart';
 import '../providers/profile_provider.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -28,10 +28,7 @@ class ProfileScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        leading: const Padding(
-          padding: EdgeInsets.all(8),
-          child: AppLogoButton(size: 32),
-        ),
+        leading: const BoutonRetour(),
         title: const Text('Mon profil'),
         actions: [
           BoutonActualiser(onActualiser: () {

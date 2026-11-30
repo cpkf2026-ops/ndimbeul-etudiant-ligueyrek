@@ -4,10 +4,10 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/route_paths.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../shared/extensions/context_extensions.dart';
-import '../../../../shared/widgets/app_logo_button.dart';
 import '../../../../shared/widgets/skeleton_loader.dart';
 import '../../../profile/domain/entities/profil_academique.dart';
 import '../../../../shared/widgets/bouton_actualiser.dart';
+import '../../../../shared/widgets/bouton_retour.dart';
 import '../../../profile/presentation/providers/profile_provider.dart';
 
 /// Hub Orientation — accessible depuis l'onglet 2 de la navigation
@@ -23,10 +23,7 @@ class OrientationScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        leading: const Padding(
-          padding: EdgeInsets.all(8),
-          child: AppLogoButton(size: 32),
-        ),
+        leading: const BoutonRetour(),
         title: const Text('Orientation (recommandations)'),
         actions: [
           BoutonActualiser(onActualiser: () => ref.invalidate(profileProvider)),

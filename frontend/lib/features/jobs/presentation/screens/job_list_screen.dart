@@ -19,6 +19,7 @@ import '../../domain/entities/offre_emploi.dart';
 import '../providers/job_provider.dart';
 import '../widgets/job_card.dart';
 import '../../../../shared/widgets/bouton_actualiser.dart';
+import '../../../../shared/widgets/bouton_retour.dart';
 import '../widgets/job_type_style.dart';
 
 class JobListScreen extends ConsumerStatefulWidget {
@@ -99,6 +100,11 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
             SliverToBoxAdapter(
               child: SectionReveal(
                 child: GradientPageHeader(
+                  leading: HeaderIconButton(
+                    icon: Icons.arrow_back_rounded,
+                    tooltip: 'Retour',
+                    onTap: () => retourPage(context),
+                  ),
                   imageFond: AppImages.dashboardHero,
                   eyebrow: 'Carrière',
                   straightTitle: 'Emplois, stages',

@@ -8,6 +8,7 @@ import '../../../../core/utils/date_formatter.dart';
 import '../../../../shared/extensions/context_extensions.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/skeleton_loader.dart';
+import '../../../../shared/widgets/bouton_retour.dart';
 import '../providers/chat_provider.dart';
 
 class ChatHistoryScreen extends ConsumerWidget {
@@ -19,7 +20,7 @@ class ChatHistoryScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Historique des conversations')),
+      appBar: AppBar(leading: const BoutonRetour(), title: const Text('Historique des conversations')),
       body: conversationsAsync.when(
         loading: () => const Padding(
           padding: EdgeInsets.all(16),

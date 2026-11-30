@@ -7,6 +7,7 @@ import '../../../../shared/extensions/context_extensions.dart';
 import '../../../../shared/widgets/skeleton_loader.dart';
 import '../../../universities/domain/entities/formation.dart';
 import '../../../universities/domain/usecases/get_formations.dart';
+import '../../../../shared/widgets/bouton_retour.dart';
 import '../../../universities/presentation/providers/formation_provider.dart';
 
 /// Simulation de parcours — visualise un enchaînement de niveaux
@@ -59,7 +60,7 @@ class _SimulationScreenState extends ConsumerState<SimulationScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Simulation de parcours')),
+      appBar: AppBar(leading: const BoutonRetour(), title: const Text('Simulation de parcours')),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [

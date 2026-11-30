@@ -20,6 +20,7 @@ import '../../domain/entities/actualite.dart';
 import '../../domain/entities/app_notification.dart';
 import '../providers/news_provider.dart';
 import '../../../../shared/widgets/bouton_actualiser.dart';
+import '../../../../shared/widgets/bouton_retour.dart';
 import '../providers/veille_etat_provider.dart';
 
 /// Couleur + icône par catégorie d'actualité.
@@ -122,7 +123,11 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
                           tooltip: "Retour au fil d'actualités",
                           onTap: () => setState(() => _tab = 0),
                         )
-                      : null,
+                      : HeaderIconButton(
+                          icon: Icons.arrow_back_rounded,
+                          tooltip: 'Retour',
+                          onTap: () => retourPage(context),
+                        ),
                   actions: [
                     HeaderIconButton(
                       icon: Icons.refresh_rounded,
