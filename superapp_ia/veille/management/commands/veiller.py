@@ -15,7 +15,7 @@ Usage :
 """
 from django.core.management.base import BaseCommand
 
-from veille import actualites, opportunites, pipeline
+from veille import actualites, opportunites, pipeline, publication
 
 
 class Command(BaseCommand):
@@ -90,6 +90,14 @@ class Command(BaseCommand):
             if stats_actus.get('mode') != 'ignore':
                 pipeline.dedupliquer_actualites_similaires()
                 pipeline.archiver_actualites_obsoletes()
+            # Projet fermé : seule cette tâche tourne. On publie donc aussi les nouveautés sur
+            # le site en ligne (Neon), comme le fait Celery (veille/tasks.py::_publier).
+            passage_fait = any(s.get('mode') not in ('ignore', 'hors_ligne') for s in (stats_offres, stats_actus))
+            if passage_fait and publication.configuree():
+                try:
+                    self.stdout.write(f'Publication en ligne : {publication.publier_en_ligne()}')
+                except Exception as exc:  # noqa: BLE001 — tout reste en base locale
+                    self.stdout.write(f'Publication en ligne impossible : {exc}')
             return
 
         if options['seed']:
