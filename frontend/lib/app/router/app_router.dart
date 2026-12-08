@@ -178,7 +178,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
-            MainShell(navigationShell: navigationShell),
+            MainShell(navigationShell: navigationShell, chemin: state.uri.path),
         branches: [
           StatefulShellBranch(
             routes: [
@@ -215,6 +215,17 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: RoutePaths.orientation,
                 builder: (context, state) => const OrientationScreen(),
+                // Sous-pages dans le shell : header + menu restent visibles.
+                routes: [
+                  GoRoute(
+                    path: 'recommendations',
+                    builder: (context, state) => const RecommendationsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'simulation',
+                    builder: (context, state) => const SimulationScreen(),
+                  ),
+                ],
               ),
             ],
           ),
@@ -236,6 +247,18 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: RoutePaths.universities,
                 builder: (context, state) => const UniversityListScreen(),
+                // 'compare' AVANT ':id', sinon « compare » serait pris pour un identifiant.
+                routes: [
+                  GoRoute(
+                    path: 'compare',
+                    builder: (context, state) => const UniversityCompareScreen(),
+                  ),
+                  GoRoute(
+                    path: ':id',
+                    builder: (context, state) =>
+                        UniversityDetailScreen(universityId: state.pathParameters['id']!),
+                  ),
+                ],
               ),
             ],
           ),
@@ -244,6 +267,18 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: RoutePaths.jobs,
                 builder: (context, state) => const JobListScreen(),
+                // 'favorites' AVANT ':id'.
+                routes: [
+                  GoRoute(
+                    path: 'favorites',
+                    builder: (context, state) => const JobFavoritesScreen(),
+                  ),
+                  GoRoute(
+                    path: ':id',
+                    builder: (context, state) =>
+                        JobDetailScreen(jobId: state.pathParameters['id']!),
+                  ),
+                ],
               ),
             ],
           ),
@@ -260,50 +295,21 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: RoutePaths.chat,
                 builder: (context, state) => const ChatScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'history',
+                    builder: (context, state) => const ChatHistoryScreen(),
+                  ),
+                ],
               ),
             ],
           ),
         ],
       ),
 
-      // Orientation
-      GoRoute(
-        path: RoutePaths.orientationRecommendations,
-        builder: (context, state) => const RecommendationsScreen(),
-      ),
-      GoRoute(
-        path: RoutePaths.orientationSimulation,
-        builder: (context, state) => const SimulationScreen(),
-      ),
-
-      // Universities (sous-routes — le détail/comparateur restent en dehors
-      // du shell, la liste racine est désormais une branche ci-dessus)
-      GoRoute(
-        path: RoutePaths.universitiesCompare,
-        builder: (context, state) => const UniversityCompareScreen(),
-      ),
-      GoRoute(
-        path: RoutePaths.universityDetail,
-        builder: (context, state) =>
-            UniversityDetailScreen(universityId: state.pathParameters['id']!),
-      ),
-
-      // AI assistant (historique — sous-route hors shell)
-      GoRoute(
-        path: RoutePaths.chatHistory,
-        builder: (context, state) => const ChatHistoryScreen(),
-      ),
-
-      // Jobs (sous-routes — détail/favoris restent hors shell)
-      GoRoute(
-        path: RoutePaths.jobsFavorites,
-        builder: (context, state) => const JobFavoritesScreen(),
-      ),
-      GoRoute(
-        path: RoutePaths.jobDetail,
-        builder: (context, state) =>
-            JobDetailScreen(jobId: state.pathParameters['id']!),
-      ),
+      // Les sous-pages (fiche université, comparateur, détail d'offre, offres suivies,
+      // historique du chat, recommandations, simulation) sont déclarées DANS les branches
+      // du shell ci-dessus : même header + menu que le reste de l'application.
 
       // Admin
       GoRoute(

@@ -25,6 +25,8 @@ class JobRepositoryImpl implements JobRepository {
     JobType? type,
     String? niveauRequis,
     DateTime? dateLimiteAvant,
+    String? q,
+    int? publieDepuis,
     int page = 1,
     int perPage = 20,
   }) async {
@@ -38,6 +40,8 @@ class JobRepositoryImpl implements JobRepository {
         type: type,
         niveauRequis: niveauRequis,
         dateLimiteAvant: dateLimiteAvant,
+        q: q,
+        publieDepuis: publieDepuis,
         page: page,
         perPage: perPage,
       );

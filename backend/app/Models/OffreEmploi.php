@@ -55,7 +55,8 @@ class OffreEmploi extends Model
 
     public function scopeDansRegion($query, ?string $region)
     {
-        return $region ? $query->where('region', $region) : $query;
+        // Correspondance partielle : « Dakar » retrouve aussi « Dakar-Plateau ».
+        return $region ? $query->whereLike('region', "%{$region}%") : $query;
     }
 
     public function scopeDeType($query, ?string $type)

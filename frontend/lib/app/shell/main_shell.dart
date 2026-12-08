@@ -5,6 +5,7 @@ import '../../features/auth/presentation/providers/auth_provider.dart';
 import '../../shared/extensions/context_extensions.dart';
 import '../../shared/widgets/ai_floating_button.dart';
 import '../../shared/widgets/bottom_nav_bar.dart';
+import '../../shared/widgets/en_tete_app.dart';
 import '../../shared/widgets/sidebar_nav.dart';
 import '../../shared/widgets/welcome_snackbar.dart';
 import '../router/route_paths.dart';
@@ -22,9 +23,31 @@ import '../theme/page_transitions.dart';
 const int _brancheAssistant = 6;
 
 class MainShell extends ConsumerWidget {
-  const MainShell({super.key, required this.navigationShell});
+  const MainShell({super.key, required this.navigationShell, this.chemin = ''});
 
   final StatefulNavigationShell navigationShell;
+
+  /// Adresse affichée : une fiche université ouverte depuis l'Accueil reste techniquement
+  /// dans la branche Accueil, mais le menu et le header doivent indiquer « Universités ».
+  final String chemin;
+
+  static const _rubriques = [
+    (RoutePaths.universities, 3),
+    (RoutePaths.jobs, 4),
+    (RoutePaths.news, 5),
+    (RoutePaths.chat, 6),
+    (RoutePaths.orientation, 1),
+    (RoutePaths.profile, 2),
+    (RoutePaths.dashboard, 0),
+  ];
+
+  /// Rubrique du menu correspondant à [chemin] (sinon la branche courante).
+  int get _rubriqueActive {
+    for (final (prefixe, index) in _rubriques) {
+      if (chemin == prefixe || chemin.startsWith('$prefixe/')) return index;
+    }
+    return navigationShell.currentIndex;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -46,53 +69,78 @@ class MainShell extends ConsumerWidget {
           initialLocation: index == navigationShell.currentIndex,
         );
 
+    Future<void> deconnexion() async {
+      if (user == null) {
+        context.go(RoutePaths.login);
+        return;
+      }
+      // Accueil d'abord : évite que la fenêtre "Connexion requise"
+      // ne s'ouvre sur la page courante une fois déconnecté.
+      context.go(RoutePaths.dashboard);
+      await ref.read(authProvider.notifier).logout();
+    }
+
+    // Pas de bouton robot sur la page de l'Assistant (il cachait le bouton d'envoi), ni pour
+    // un visiteur (l'assistant demande un compte).
+    final rubrique = _rubriqueActive;
+    final afficherBoutonIa = user != null && rubrique != _brancheAssistant;
+
+    // Header commun + page : identique sur toutes les pages du shell.
+    final contenu = Column(
+      children: [
+        EnTeteApp(
+          currentIndex: rubrique,
+          user: user,
+          onDeconnexion: deconnexion,
+        ),
+        Expanded(
+          // Le header gère déjà la barre d'état : les pages en dessous ne doivent pas
+          // rajouter cette marge (sinon double espace en haut sur téléphone).
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            child: BranchSwitchAnimator(
+              index: navigationShell.currentIndex,
+              child: navigationShell,
+            ),
+          ),
+        ),
+      ],
+    );
+
     if (context.isDesktop || context.isTablet) {
       return Scaffold(
         body: Row(
           children: [
             SidebarNav(
-              currentIndex: navigationShell.currentIndex,
+              currentIndex: rubrique,
               onTap: onTap,
               compact: context.isTablet,
               userName: user?.nomComplet ?? 'Invité',
               userSubtitle: user?.role?.label ?? 'Mode visiteur',
               role: user?.role,
               isGuest: user == null,
-              onLogout: () async {
-                if (user == null) {
-                  context.go(RoutePaths.login);
-                  return;
-                }
-                // Accueil d'abord : évite que la fenêtre "Connexion requise"
-                // ne s'ouvre sur la page courante une fois déconnecté.
-                context.go(RoutePaths.dashboard);
-                await ref.read(authProvider.notifier).logout();
-              },
+              onLogout: deconnexion,
             ),
-            Expanded(
-              child: BranchSwitchAnimator(
-                index: navigationShell.currentIndex,
-                child: navigationShell,
-              ),
-            ),
+            Expanded(child: contenu),
           ],
         ),
         // Pas de bouton robot sur la page de l'Assistant : il cachait le bouton d'envoi.
-        floatingActionButton: navigationShell.currentIndex == _brancheAssistant ? null : const AiFloatingButton(),
+        floatingActionButton: afficherBoutonIa ? const AiFloatingButton() : null,
       );
     }
 
     return Scaffold(
-      body: BranchSwitchAnimator(
-        index: navigationShell.currentIndex,
-        child: navigationShell,
-      ),
-      bottomNavigationBar: BottomNavBar(
-        currentIndex: navigationShell.currentIndex,
-        onTap: onTap,
-        role: user?.role,
-      ),
-      floatingActionButton: navigationShell.currentIndex == _brancheAssistant ? null : const AiFloatingButton(),
+      body: contenu,
+      // Visiteur : une seule page accessible (Accueil) -> pas de barre d'onglets.
+      bottomNavigationBar: user == null
+          ? null
+          : BottomNavBar(
+              currentIndex: rubrique,
+              onTap: onTap,
+              role: user.role,
+            ),
+      floatingActionButton: afficherBoutonIa ? const AiFloatingButton() : null,
     );
   }
 }

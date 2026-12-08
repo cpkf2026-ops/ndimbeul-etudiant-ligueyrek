@@ -28,6 +28,8 @@ from django.db.models import Q
 
 from services import cache, gemini_service, sources as sources_confiance, tavily_service, texte
 
+from recommandations import metiers
+
 from . import etablissements_chat
 
 logger = logging.getLogger(__name__)
@@ -54,6 +56,12 @@ Ne généralise jamais un chiffre (pas de « généralement », « en général 
 montant, une date ou une moyenne) : dis d'où il vient.
 5. Pour une liste (établissements, offres, formations), donne TOUS les résultats pertinents des outils, \
 pas seulement deux ou trois grands noms.
+5 bis. Pertinence : pour un MÉTIER ou une spécialité précise (ex. business analyst, data analyst, sage-femme, \
+développeur), passe le métier tel quel aux outils (domaine / mot_cle) et ne cite QUE les formations en lien \
+direct qu'ils renvoient (champ formations_en_lien). N'élargis jamais de toi-même à un domaine voisin \
+(ex. RH, management ou commerce pour un business analyst). Si un outil renvoie aucune_correspondance_directe, \
+dis-le honnêtement (champ message), cite au besoin les pistes de formation données, et propose seulement \
+de chercher dans le domaine plus large si l'élève le souhaite.
 6. Écris en français simple, en tutoyant, de façon claire et courte (listes à puces si utile). \
 Pas de titre Markdown, pas de tableau.
 7. Remerciements, salutations, remarques sur tes réponses : réponds naturellement et brièvement, sans outil. \
@@ -69,7 +77,8 @@ OUTILS = [
         'parameters': {'type': 'object', 'properties': {
             'nom': {'type': 'string', 'description': 'Nom ou sigle (ex. UCAD, ISEP, Bambey)'},
             'ville': {'type': 'string', 'description': 'Ville ou région (ex. Thiès, Saint-Louis)'},
-            'domaine': {'type': 'string', 'description': "Domaine d'études (ex. informatique, droit, santé)"},
+            'domaine': {'type': 'string', 'description': "Domaine d'études ou métier visé, tel que demandé "
+                                                         "(ex. informatique, droit, business analyst)"},
             'statut': {'type': 'string', 'enum': ['public', 'prive']},
         }},
     },
@@ -86,7 +95,8 @@ OUTILS = [
         'description': "Formations (licence, master, BTS…) de la base, avec l'établissement, la ville, les séries "
                        "de bac acceptées et la moyenne minimale quand elles sont connues.",
         'parameters': {'type': 'object', 'properties': {
-            'mot_cle': {'type': 'string', 'description': 'Filière ou domaine (ex. informatique, comptabilité)'},
+            'mot_cle': {'type': 'string', 'description': 'Filière, domaine ou métier visé, tel que demandé '
+                                                         '(ex. informatique, comptabilité, business analyst)'},
             'ville': {'type': 'string'},
             'niveau': {'type': 'string', 'description': 'licence, master, bts, doctorat…'},
             'serie_bac': {'type': 'string', 'description': 'Série du bac (ex. S2, L1, G)'},
@@ -171,6 +181,9 @@ def chercher_etablissements(nom=None, ville=None, domaine=None, statut=None):
     if statut:
         qs = qs.filter(type=statut)
     etabs = list(qs)
+    analyse = metiers.analyser(domaine) if domaine else None
+    if analyse and analyse.mode != 'domaine':
+        return _etablissements_en_lien_direct(etabs, analyse, domaine)
     if domaine:
         demandes = thesaurus.domaines_du_texte(domaine)
         racine = _norm(domaine)[:6]
@@ -192,6 +205,55 @@ def chercher_etablissements(nom=None, ville=None, domaine=None, statut=None):
             'nom': e.nom, 'statut': e.type or 'non précisé', 'ville': e.commune, 'region': e.region,
             'site_officiel': e.site_web_officiel, 'domaines': e.domaines,
         } for e in etabs[:40]],
+    }
+
+
+def _formations_en_lien(analyse, universite_ids=None, ville=None, niveau=None):
+    """Formations de la base en lien DIRECT avec un métier / une spécialité précise."""
+    from recommandations.models import Formation
+    qs = Formation.objects.select_related('universite').filter(
+        deleted_at__isnull=True, universite__statut_actif=True)
+    if universite_ids is not None:
+        qs = qs.filter(universite_id__in=universite_ids)
+    if niveau:
+        qs = qs.filter(niveau__icontains=niveau)
+    if ville:
+        qs = qs.filter(_filtre_lieu(ville, 'universite__region', 'universite__commune'))
+    return [f for f in qs if metiers.correspond(analyse, f"{f.intitule} {f.domaine or ''}", f.debouches or '')]
+
+
+def _sans_correspondance(analyse, demande):
+    from recommandations import domaines as thesaurus
+    proches = sorted(thesaurus.libelle(d) for d in thesaurus.domaines_du_texte(demande))
+    return {
+        'total': 0, 'aucune_correspondance_directe': True, 'demande': demande,
+        'pistes_de_formation': analyse.pistes or None, 'domaines_plus_larges': proches,
+        'message': metiers.message_sans_correspondance(analyse, proches),
+    }
+
+
+def _etablissements_en_lien_direct(etabs, analyse, demande):
+    """Établissements dont une formation (ou un domaine de fiche) est en lien direct avec la demande."""
+    par_etab = {}
+    for f in _formations_en_lien(analyse, universite_ids=[e.id for e in etabs]):
+        par_etab.setdefault(f.universite_id, []).append(f.intitule)
+    for e in etabs:
+        for libelle_fiche in e.domaines or []:
+            if metiers.correspond(analyse, str(libelle_fiche)):
+                liste = par_etab.setdefault(e.id, [])
+                if libelle_fiche not in liste:
+                    liste.append(libelle_fiche)
+    gardes = [e for e in etabs if e.id in par_etab]
+    if not gardes:
+        return _sans_correspondance(analyse, demande)
+    gardes.sort(key=lambda e: (-len(par_etab[e.id]), _norm(e.region) != 'dakar', e.nom))
+    return {
+        'total': len(gardes),
+        'precision': f"Uniquement les établissements avec une formation en lien direct avec « {demande} ».",
+        'etablissements': [{
+            'nom': e.nom, 'statut': e.type or 'non précisé', 'ville': e.commune, 'region': e.region,
+            'site_officiel': e.site_web_officiel, 'formations_en_lien': par_etab[e.id][:6],
+        } for e in gardes[:40]],
     }
 
 
@@ -223,6 +285,19 @@ def fiche_etablissement(nom):
 
 def chercher_formations(mot_cle=None, ville=None, niveau=None, serie_bac=None):
     from recommandations.models import Formation
+    analyse = metiers.analyser(mot_cle) if mot_cle else None
+    if analyse and analyse.mode != 'domaine':
+        trouvees = [f for f in _formations_en_lien(analyse, ville=ville, niveau=niveau)
+                    if not (serie_bac and f.series_acceptees
+                            and serie_bac.upper() not in [str(s).upper() for s in f.series_acceptees])]
+        if not trouvees:
+            return _sans_correspondance(analyse, mot_cle)
+        return {'total': len(trouvees), 'formations_en_lien': [{
+            'intitule': f.intitule, 'niveau': f.niveau, 'etablissement': f.universite.nom,
+            'ville': f.universite.commune or f.universite.region, 'statut': f.universite.type,
+            'series_bac': f.series_acceptees,
+            'moyenne_minimale': str(f.moyenne_minimale) if f.moyenne_minimale else None,
+        } for f in trouvees[:40]]}
     qs = Formation.objects.select_related('universite').filter(
         deleted_at__isnull=True, universite__statut_actif=True)
     if mot_cle:
@@ -253,8 +328,18 @@ def chercher_offres(type=None, ville=None, mot_cle=None):  # noqa: A002 (nom imp
     if ville:
         qs = qs.filter(region__icontains=ville)
     if mot_cle:
-        racine = _norm(mot_cle)[:6]
-        qs = qs.filter(Q(intitule__icontains=racine) | Q(domaine__icontains=racine) | Q(description__icontains=racine))
+        # TOUS les mots significatifs (« business analyst » : business ET analyst), et non plus
+        # les 6 premières lettres de la demande (« busine » ramenait n'importe quel « business »).
+        mots = [m for m in _norm(mot_cle).split() if len(m) >= 3 and m not in metiers._MOTS_VIDES] \
+            or [_norm(mot_cle)]
+        # Plusieurs mots : dans l'intitulé ou le domaine de l'offre (une description cite tout et
+        # n'importe quoi) ; un seul mot : la description compte aussi.
+        for m in mots:
+            racine = m[:6]
+            condition = Q(intitule__icontains=racine) | Q(domaine__icontains=racine)
+            if len(mots) == 1:
+                condition |= Q(description__icontains=racine)
+            qs = qs.filter(condition)
     offres = list(qs.order_by('-date_indexation')[:NB_MAX_RESULTATS])
     return {
         'total': qs.count(),

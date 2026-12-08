@@ -9,7 +9,6 @@ import '../../../../app/theme/app_typography.dart';
 import '../../../../features/auth/presentation/providers/auth_provider.dart';
 import '../../../../shared/extensions/context_extensions.dart';
 import '../../../../shared/constants/app_images.dart';
-import '../../../../shared/widgets/app_logo_button.dart';
 import '../../../../shared/widgets/brand_illustration.dart';
 import '../../../../shared/widgets/content_max_width.dart';
 import '../../../../shared/widgets/entity_card.dart';
@@ -19,6 +18,10 @@ import '../../../../shared/widgets/search_bar_custom.dart';
 import '../../../../shared/widgets/section_reveal.dart';
 import '../../../../shared/widgets/stat_card.dart';
 import '../../../news/presentation/providers/news_provider.dart';
+import '../../../ai_assistant/presentation/providers/chat_provider.dart';
+import '../../../jobs/presentation/providers/job_provider.dart';
+import '../../../universities/presentation/providers/formation_provider.dart';
+import '../../../universities/presentation/providers/university_provider.dart';
 import '../widgets/dashboard_mock_data.dart';
 import '../../../../shared/widgets/bouton_actualiser.dart';
 import '../providers/dashboard_insights_provider.dart';
@@ -77,84 +80,95 @@ class DashboardScreen extends ConsumerWidget {
               SliverList.list(
                 children: [
                   reveal(_TopBar(prenom: user?.prenom, isGuest: isGuest)),
+                  // « Votre avenir commence aujourd'hui » : la PREMIÈRE chose vue
+                  // (retour du 08/12/2026 — elle était tout en bas de la page).
                   reveal(
-                    _HeroSearchBanner(voitOrientation: voitOrientation),
+                    FinalCallToAction(
+                      isGuest: isGuest,
+                      voitOrientation: voitOrientation,
+                    ),
+                    30,
+                  ),
+                  const SizedBox(height: 20),
+                  reveal(
+                    _HeroSearchBanner(voitOrientation: voitOrientation, isGuest: isGuest),
                     60,
                   ),
                   const SizedBox(height: AppSpacing.xl),
 
-                  // Encart visiteur / statistiques personnelles
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: horizontal),
-                    child: reveal(
-                      isGuest
-                          ? const _GuestSignupCard()
-                          : _PersonalStats(voitEmplois: voitEmplois),
-                      100,
+                  // Statistiques personnelles RÉELLES (connecté uniquement).
+                  if (!isGuest) ...[
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: horizontal),
+                      child: reveal(_PersonalStats(voitEmplois: voitEmplois), 100),
                     ),
-                  ),
-                  const SizedBox(height: 20),
+                    const SizedBox(height: 20),
+                  ],
                   reveal(const KeyFiguresStrip(), 140),
                   sectionGap,
 
-                  // Accès rapides
-                  reveal(
-                    const DashboardSectionTitle(
-                      eyebrow: 'Explorer',
-                      title: 'Accès rapide',
-                      subtitle:
-                          'Tous les outils pour construire votre parcours',
+                  // Accès rapides (connecté : un visiteur n'a accès qu'à l'accueil)
+                  if (!isGuest) ...[
+                    reveal(
+                      const DashboardSectionTitle(
+                        eyebrow: 'Explorer',
+                        title: 'Accès rapide',
+                        subtitle:
+                            'Tous les outils pour construire votre parcours',
+                      ),
+                      160,
                     ),
-                    160,
-                  ),
-                  const SizedBox(height: 20),
-                  reveal(
-                    QuickActionsGrid(
-                      voitEmplois: voitEmplois,
-                      voitOrientation: voitOrientation,
+                    const SizedBox(height: 20),
+                    reveal(
+                      QuickActionsGrid(
+                        voitEmplois: voitEmplois,
+                        voitOrientation: voitOrientation,
+                      ),
+                      180,
                     ),
-                    180,
-                  ),
-                  sectionGap,
+                    sectionGap,
+                  ],
 
-                  // Actualités
-                  reveal(
-                    DashboardSectionTitle(
-                      eyebrow: 'À la une',
-                      title: 'Actualités Nationales',
-                      subtitle:
-                          'Inscriptions, bourses et événements au Sénégal',
-                      onSeeAll: () => context.go(RoutePaths.news),
-                    ),
-                  ),
-                  titleGap,
-                  reveal(
-                    ResponsiveLayout(
-                      mobile: _HorizontalActualites(items: actualites),
-                      tablet: _HorizontalActualites(items: actualites),
-                      desktop: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: horizontal),
-                        child: ResponsiveGrid(
-                          desktopColumns: actualites.length.clamp(1, 3),
-                          spacing: 16,
-                          children: [
-                            for (final item in actualites)
-                              EntityCard(
-                                imageUrl: item.imageUrl,
-                                title: item.title,
-                                subtitle: item.category,
-                                badge: item.category,
-                                width: double.infinity,
-                                height: 210,
-                                onTap: () => _ouvrirActualite(context, item),
-                              ),
-                          ],
-                        ),
+                  // Actualités (les articles s'ouvrent sur leur site d'origine : accessible à tous)
+                  if (actualites.isNotEmpty) ...[
+                    reveal(
+                      DashboardSectionTitle(
+                        eyebrow: 'À la une',
+                        title: 'Actualités Nationales',
+                        subtitle:
+                            'Inscriptions, bourses et événements au Sénégal',
+                        onSeeAll: isGuest ? null : () => context.go(RoutePaths.news),
                       ),
                     ),
-                    40,
-                  ),
-                  sectionGap,
+                    titleGap,
+                    reveal(
+                      ResponsiveLayout(
+                        mobile: _HorizontalActualites(items: actualites),
+                        tablet: _HorizontalActualites(items: actualites),
+                        desktop: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: horizontal),
+                          child: ResponsiveGrid(
+                            desktopColumns: actualites.length.clamp(1, 3),
+                            spacing: 16,
+                            children: [
+                              for (final item in actualites)
+                                EntityCard(
+                                  imageUrl: item.imageUrl,
+                                  title: item.title,
+                                  subtitle: item.category,
+                                  badge: item.category,
+                                  width: double.infinity,
+                                  height: 210,
+                                  onTap: () => _ouvrirActualite(context, item),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      40,
+                    ),
+                    sectionGap,
+                  ],
 
                   // Calendrier + filières porteuses
                   reveal(
@@ -162,61 +176,60 @@ class DashboardScreen extends ConsumerWidget {
                       eyebrow: 'Agenda & tendances',
                       title: 'Préparez la rentrée',
                       subtitle:
-                          'Dates limites vérifiées et offres trouvées par la veille IA',
+                          'Dates limites et annonces récentes trouvées par la veille automatique',
                     ),
                   ),
                   titleGap,
                   reveal(
-                    KeyDatesAndTrends(voitOrientation: voitOrientation),
+                    KeyDatesAndTrends(voitOrientation: !isGuest && voitOrientation),
                     40,
                   ),
                   sectionGap,
 
-                  // Assistant IA
-                  reveal(const AiAssistantPanel()),
-                  sectionGap,
+                  if (!isGuest) ...[
+                    // Assistant IA
+                    reveal(const AiAssistantPanel()),
+                    sectionGap,
 
-                  // Universités d'excellence
-                  reveal(
-                    DashboardSectionTitle(
-                      eyebrow: 'Établissements',
-                      title: "Universités d'Excellence",
-                      subtitle: 'Les établissements les plus demandés du pays',
-                      onSeeAll: () => context.go(RoutePaths.universities),
-                    ),
-                  ),
-                  titleGap,
-                  reveal(
-                    ResponsiveLayout(
-                      mobile: _HorizontalUniversities(items: kMockUniversities),
-                      tablet: _HorizontalUniversities(items: kMockUniversities),
-                      desktop: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: horizontal),
-                        child: ResponsiveGrid(
-                          desktopColumns: kMockUniversities.length.clamp(1, 3),
-                          spacing: 16,
-                          runSpacing: 16,
-                          children: [
-                            for (final item in kMockUniversities)
-                              EntityCard(
-                                imageUrl: item.imageUrl,
-                                title: item.nom,
-                                subtitle: item.sousTitre,
-                                trailingText: '${item.nbFormations} formations',
-                                width: double.infinity,
-                                height: 210,
-                                onTap: () => context.push(
-                                  RoutePaths.universityDetailPath(item.id),
-                                ),
-                              ),
-                            const _CompareUniversitiesTile(),
-                          ],
-                        ),
+                    // Universités les plus demandées
+                    reveal(
+                      DashboardSectionTitle(
+                        eyebrow: 'Établissements',
+                        title: "Universités d'Excellence",
+                        subtitle: 'Quelques grands établissements du pays',
+                        onSeeAll: () => context.go(RoutePaths.universities),
                       ),
                     ),
-                    40,
-                  ),
-                  sectionGap,
+                    titleGap,
+                    reveal(
+                      ResponsiveLayout(
+                        mobile: _HorizontalUniversities(items: kMockUniversities),
+                        tablet: _HorizontalUniversities(items: kMockUniversities),
+                        desktop: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: horizontal),
+                          child: ResponsiveGrid(
+                            desktopColumns: kMockUniversities.length.clamp(1, 3),
+                            spacing: 16,
+                            runSpacing: 16,
+                            children: [
+                              for (final item in kMockUniversities)
+                                EntityCard(
+                                  imageUrl: item.imageUrl,
+                                  title: item.nom,
+                                  subtitle: item.sousTitre,
+                                  width: double.infinity,
+                                  height: 210,
+                                  onTap: () => _ouvrirUniversite(context, item),
+                                ),
+                              const _CompareUniversitiesTile(),
+                            ],
+                          ),
+                        ),
+                      ),
+                      40,
+                    ),
+                    sectionGap,
+                  ],
 
                   // Parcours
                   reveal(
@@ -224,7 +237,7 @@ class DashboardScreen extends ConsumerWidget {
                       eyebrow: 'Comment ça marche',
                       title: 'Votre parcours en 4 étapes',
                       subtitle:
-                          'Du bac à votre premier emploi, on vous accompagne',
+                          'Du bac à votre premier emploi, les étapes clés',
                     ),
                   ),
                   titleGap,
@@ -237,45 +250,18 @@ class DashboardScreen extends ConsumerWidget {
                       eyebrow: 'Vie étudiante',
                       title: 'Logement étudiant',
                       subtitle:
-                          'Organismes officiels et dernières infos de la veille IA',
-                      onSeeAll: () => context.go(RoutePaths.news),
+                          'Organismes officiels et dernières infos de la veille automatique',
+                      onSeeAll: isGuest ? null : () => context.go(RoutePaths.news),
                     ),
                   ),
                   titleGap,
                   reveal(const HousingSection(), 40),
-                  sectionGap,
 
-                  // Témoignages
-                  reveal(
-                    const DashboardSectionTitle(
-                      eyebrow: 'Ils nous font confiance',
-                      title: 'Ce que disent les étudiants',
-                    ),
-                  ),
-                  titleGap,
-                  reveal(const TestimonialsSection(), 40),
-
-                  // Entreprises partenaires (non concerné pour les lycéens)
-                  if (voitEmplois) ...[
+                  // Elles recrutent : entreprises des offres en cours (connecté, hors lycéens).
+                  if (!isGuest && voitEmplois) ...[
                     sectionGap,
-                    reveal(
-                      DashboardSectionTitle(
-                        eyebrow: 'Carrière',
-                        title: 'Entreprises Partenaires',
-                        subtitle: 'Elles recrutent nos étudiants et diplômés',
-                        onSeeAll: () => context.go(RoutePaths.jobs),
-                      ),
-                    ),
-                    titleGap,
-                    reveal(const PartnersShowcase(), 40),
+                    reveal(const EntreprisesQuiRecrutent(), 40),
                   ],
-                  sectionGap,
-                  reveal(
-                    FinalCallToAction(
-                      isGuest: isGuest,
-                      voitOrientation: voitOrientation,
-                    ),
-                  ),
                   const SizedBox(height: 110),
                 ],
               ),
@@ -287,53 +273,110 @@ class DashboardScreen extends ConsumerWidget {
   }
 }
 
-class _PersonalStats extends StatelessWidget {
+/// Compteurs personnels RÉELS (conversations IA, offres suivies, formations suivies) —
+/// remplacent les valeurs écrites en dur (12, 5, 4). Pendant le chargement : « … » ;
+/// tout à zéro : un encart d'accueil au lieu de trois zéros.
+class _PersonalStats extends ConsumerWidget {
   const _PersonalStats({required this.voitEmplois});
+  final bool voitEmplois;
+
+  static String _valeur<T>(AsyncValue<List<T>> v) => v.when(
+        data: (liste) => '${liste.length}',
+        loading: () => '…',
+        error: (_, _) => '—',
+      );
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final conversations = ref.watch(conversationsProvider);
+    final formations = ref.watch(favoriteFormationsProvider);
+    final offres = voitEmplois ? ref.watch(jobFavoritesProvider) : null;
+
+    final charges = [conversations, formations, ?offres];
+    final toutVide = charges.every((v) => v.hasValue && (v.value as List).isEmpty);
+    if (toutVide) return _PremiersPas(voitEmplois: voitEmplois);
+
+    final tuiles = [
+      StatCard(
+        value: _valeur(conversations),
+        label: 'Conversations IA',
+        icon: Icons.forum_rounded,
+        tone: StatCardTone.green,
+        onTap: () => context.push(RoutePaths.chatHistory),
+      ),
+      if (offres != null)
+        StatCard(
+          value: _valeur(offres),
+          label: 'Offres suivies',
+          icon: Icons.bookmark_rounded,
+          tone: StatCardTone.amber,
+          onTap: () => context.push(RoutePaths.jobsFavorites),
+        ),
+      StatCard(
+        value: _valeur(formations),
+        label: 'Formations suivies',
+        icon: Icons.school_rounded,
+        tone: StatCardTone.blue,
+        onTap: () => context.go(RoutePaths.profile),
+      ),
+    ];
+    return Row(
+      children: [
+        for (var i = 0; i < tuiles.length; i++) ...[
+          if (i > 0) const SizedBox(width: 12),
+          Expanded(child: tuiles[i]),
+        ],
+      ],
+    );
+  }
+}
+
+/// État vide propre : aucune conversation, aucune offre ni formation suivie.
+class _PremiersPas extends StatelessWidget {
+  const _PremiersPas({required this.voitEmplois});
   final bool voitEmplois;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: StatCard(
-            value: '12',
-            label: 'Conversations IA',
-            icon: Icons.forum_rounded,
-            tone: StatCardTone.green,
-            onTap: () => context.push(RoutePaths.chatHistory),
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Votre espace est encore vide', style: context.textTheme.titleLarge),
+          const SizedBox(height: 4),
+          Text(
+            voitEmplois
+                ? 'Posez une question à l’assistant, suivez une offre ou une formation : '
+                    'vous les retrouverez ici.'
+                : 'Posez une question à l’assistant ou suivez une formation : '
+                    'vous les retrouverez ici.',
+            style: context.textTheme.bodyMedium,
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: voitEmplois
-              ? StatCard(
-                  value: '5',
-                  label: 'Offres suivies',
-                  icon: Icons.bookmark_rounded,
-                  tone: StatCardTone.amber,
-                  onTap: () => context.push(RoutePaths.jobsFavorites),
-                )
-              : StatCard(
-                  value: '3',
-                  label: 'Filières conseillées',
-                  icon: Icons.explore_rounded,
-                  tone: StatCardTone.amber,
-                  onTap: () =>
-                      context.push(RoutePaths.orientationRecommendations),
-                ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: StatCard(
-            value: '4',
-            label: 'Universités favoris',
-            icon: Icons.school_rounded,
-            tone: StatCardTone.blue,
-            onTap: () => context.go(RoutePaths.universities),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => context.go(RoutePaths.chat),
+                icon: const Icon(Icons.smart_toy_outlined, size: 18),
+                label: const Text('Poser une question'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => context.go(voitEmplois ? RoutePaths.jobs : RoutePaths.universities),
+                icon: Icon(voitEmplois ? Icons.work_outline_rounded : Icons.school_outlined, size: 18),
+                label: Text(voitEmplois ? 'Voir les offres' : 'Voir les universités'),
+              ),
+            ],
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -363,8 +406,6 @@ class _TopBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const AppLogoButton(size: 42),
-          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -418,48 +459,7 @@ class _TopBar extends StatelessWidget {
               ),
             ),
           ),
-          if (isGuest) ...[
-            if (!context.isMobile) ...[
-              TextButton(
-                onPressed: () => context.push(RoutePaths.register),
-                style: TextButton.styleFrom(foregroundColor: AppColors.primary),
-                child: const Text(
-                  "S'inscrire",
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-              const SizedBox(width: 6),
-            ],
-            FilledButton.icon(
-              onPressed: () => context.push(RoutePaths.login),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(100),
-                ),
-              ),
-              icon: const Icon(Icons.login_rounded, size: 17),
-              label: const Text('Se connecter'),
-            ),
-          ] else
-            Material(
-              color: AppColors.surface,
-              shape: const CircleBorder(
-                side: BorderSide(color: AppColors.border),
-              ),
-              child: IconButton(
-                onPressed: () => context.go(RoutePaths.news),
-                icon: const Icon(
-                  Icons.notifications_none_rounded,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ),
+          // Connexion / inscription et notifications : dans le header commun (EnTeteApp).
         ],
       ),
     );
@@ -471,15 +471,18 @@ class _TopBar extends StatelessWidget {
 /// à côte (texte + boutons à gauche, illustration à droite, recherche
 /// pleine largeur en dessous) sur desktop/web.
 class _HeroSearchBanner extends StatelessWidget {
-  const _HeroSearchBanner({required this.voitOrientation});
+  const _HeroSearchBanner({required this.voitOrientation, required this.isGuest});
   final bool voitOrientation;
+
+  /// Visiteur : ni recherche ni boutons vers des pages réservées aux comptes.
+  final bool isGuest;
 
   @override
   Widget build(BuildContext context) {
     return ResponsiveLayout(
-      mobile: const _HeroStacked(height: 210),
-      tablet: const _HeroStacked(height: 240),
-      desktop: _HeroWide(voitOrientation: voitOrientation),
+      mobile: _HeroStacked(height: 210, isGuest: isGuest),
+      tablet: _HeroStacked(height: 240, isGuest: isGuest),
+      desktop: _HeroWide(voitOrientation: voitOrientation, isGuest: isGuest),
     );
   }
 }
@@ -526,8 +529,9 @@ class _HeroBackground extends StatelessWidget {
 }
 
 class _HeroStacked extends StatelessWidget {
-  const _HeroStacked({required this.height});
+  const _HeroStacked({required this.height, required this.isGuest});
   final double height;
+  final bool isGuest;
 
   @override
   Widget build(BuildContext context) {
@@ -587,20 +591,23 @@ class _HeroStacked extends StatelessWidget {
                   ),
                 ),
               ),
-              Positioned(
-                left: 12,
-                right: 12,
-                bottom: -24,
-                child: SearchBarCustom(
-                  hint: 'Université, région ou filière...',
-                  onSubmitted: (_) => context.go(RoutePaths.universities),
-                  onFilterTap: () => context.go(RoutePaths.universities),
+              if (!isGuest)
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: -24,
+                  child: SearchBarCustom(
+                    hint: 'Nom d\'université...',
+                    onSubmitted: (v) => _rechercherUniversite(context, v),
+                    onFilterTap: () => context.go(RoutePaths.universities),
+                  ),
                 ),
-              ),
             ],
           ),
-          const SizedBox(height: 40),
-          const _PopularUniversitiesRow(),
+          if (!isGuest) ...[
+            const SizedBox(height: 40),
+            const _PopularUniversitiesRow(),
+          ],
         ],
       ),
     );
@@ -608,7 +615,9 @@ class _HeroStacked extends StatelessWidget {
 }
 
 class _HeroWide extends StatelessWidget {
-  const _HeroWide({required this.voitOrientation});
+  const _HeroWide({required this.voitOrientation, required this.isGuest});
+
+  final bool isGuest;
 
   /// Bouton principal : orientation (lycéens, visiteurs) ou offres (étudiants, diplômés).
   final bool voitOrientation;
@@ -667,7 +676,7 @@ class _HeroWide extends StatelessWidget {
                             SizedBox(
                               width: 480,
                               child: Text(
-                                'Découvrez des universités, des bourses ou des formations à travers le Sénégal — accompagné par une IA qui vous connaît.',
+                                'Découvrez des universités, des bourses ou des formations à travers le Sénégal, avec un assistant IA qui cite ses sources.',
                                 style: TextStyle(
                                   color: Colors.white.withValues(alpha: 0.9),
                                   fontSize: 15.5,
@@ -675,6 +684,7 @@ class _HeroWide extends StatelessWidget {
                                 ),
                               ),
                             ),
+                            if (!isGuest) ...[
                             const SizedBox(height: 22),
                             Row(
                               children: [
@@ -740,6 +750,7 @@ class _HeroWide extends StatelessWidget {
                                 ),
                               ],
                             ),
+                            ],
                           ],
                         ),
                       ),
@@ -747,22 +758,25 @@ class _HeroWide extends StatelessWidget {
                   ),
                 ),
               ),
-              Positioned(
-                left: 44,
-                bottom: -28,
-                child: SizedBox(
-                  width: 560,
-                  child: SearchBarCustom(
-                    hint: 'Université, région ou filière...',
-                    onSubmitted: (_) => context.go(RoutePaths.universities),
-                    onFilterTap: () => context.go(RoutePaths.universities),
+              if (!isGuest)
+                Positioned(
+                  left: 44,
+                  bottom: -28,
+                  child: SizedBox(
+                    width: 560,
+                    child: SearchBarCustom(
+                      hint: 'Nom d\'université...',
+                      onSubmitted: (v) => _rechercherUniversite(context, v),
+                      onFilterTap: () => context.go(RoutePaths.universities),
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
-          const SizedBox(height: 46),
-          const _PopularUniversitiesRow(),
+          if (!isGuest) ...[
+            const SizedBox(height: 46),
+            const _PopularUniversitiesRow(),
+          ],
         ],
       ),
     );
@@ -835,8 +849,7 @@ class _UniversityVignette extends StatelessWidget {
       shape: const StadiumBorder(side: BorderSide(color: AppColors.border)),
       child: InkWell(
         customBorder: const StadiumBorder(),
-        onTap: () =>
-            context.push(RoutePaths.universityDetailPath(university.id)),
+        onTap: () => _ouvrirUniversite(context, university),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(4, 4, 14, 4),
           child: Row(
@@ -913,6 +926,19 @@ class _HorizontalActualites extends StatelessWidget {
   }
 }
 
+/// Liste des universités filtrée sur [nom] (recherche par nom, côté serveur).
+void _rechercherUniversite(BuildContext context, String nom) {
+  final terme = nom.trim();
+  ProviderScope.containerOf(context, listen: false)
+      .read(universityFiltersProvider.notifier)
+      .state = UniversityFilters(q: terme.isEmpty ? null : terme);
+  context.go(RoutePaths.universities);
+}
+
+/// Carte d'une grande université : liste filtrée sur son nom réel en base.
+void _ouvrirUniversite(BuildContext context, DashboardUniversity u) =>
+    _rechercherUniversite(context, u.recherche);
+
 /// Ouvre l'article d'origine (là où l'info est sortie), sinon le fil d'actualités.
 Future<void> _ouvrirActualite(BuildContext context, DashboardActuality item) async {
   final url = item.sourceUrl;
@@ -944,8 +970,7 @@ class _HorizontalUniversities extends StatelessWidget {
             imageUrl: item.imageUrl,
             title: item.nom,
             subtitle: item.sousTitre,
-            trailingText: '${item.nbFormations} formations',
-            onTap: () => context.push(RoutePaths.universityDetailPath(item.id)),
+            onTap: () => _ouvrirUniversite(context, item),
           );
         },
       ),
@@ -1019,102 +1044,6 @@ class _CompareUniversitiesTile extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Encart d'inscription affiché aux visiteurs à la place des statistiques
-/// personnelles (conversations, offres suivies, favoris).
-class _GuestSignupCard extends StatelessWidget {
-  const _GuestSignupCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final mobile = context.isMobile;
-
-    final icon = Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: AppColors.accentGradient),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.accent.withValues(alpha: 0.4),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: const Icon(
-        Icons.rocket_launch_rounded,
-        color: AppColors.primary,
-        size: 24,
-      ),
-    );
-
-    final texts = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          "Débloquez toute l'application",
-          style: context.textTheme.titleLarge,
-        ),
-        const SizedBox(height: 3),
-        Text(
-          'Créez un compte gratuit pour explorer universités, offres, '
-          "actualités et l'assistant IA.",
-          style: context.textTheme.bodyMedium,
-        ),
-      ],
-    );
-
-    final button = FilledButton.icon(
-      onPressed: () => context.push(RoutePaths.register),
-      style: FilledButton.styleFrom(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      ),
-      icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-      label: const Text("S'inscrire gratuitement"),
-    );
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFFFF6DC), AppColors.amberSoft],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.accent.withValues(alpha: 0.35)),
-      ),
-      child: mobile
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    icon,
-                    const SizedBox(width: 14),
-                    Expanded(child: texts),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                button,
-              ],
-            )
-          : Row(
-              children: [
-                icon,
-                const SizedBox(width: 16),
-                Expanded(child: texts),
-                const SizedBox(width: 12),
-                button,
-              ],
-            ),
     );
   }
 }

@@ -11,6 +11,8 @@ import '../../../../shared/extensions/context_extensions.dart';
 import '../../../../shared/widgets/skeleton_loader.dart';
 import '../../../ai_assistant/presentation/providers/chat_provider.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../jobs/presentation/providers/job_provider.dart';
+import '../../../jobs/presentation/widgets/job_card.dart' show CompanyLogo;
 import '../../../jobs/presentation/widgets/job_type_style.dart';
 import '../providers/dashboard_insights_provider.dart';
 import 'dashboard_mock_data.dart';
@@ -162,7 +164,7 @@ class KeyFiguresStrip extends ConsumerWidget {
     Icons.account_balance_rounded,
     Icons.menu_book_rounded,
     Icons.map_rounded,
-    Icons.auto_awesome_rounded,
+    Icons.work_rounded,
   ];
 
   @override
@@ -1024,10 +1026,10 @@ class AiAssistantPanel extends ConsumerWidget {
           child: const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.circle, size: 8, color: Color(0xFF4ADE80)),
+              Icon(Icons.auto_awesome_rounded, size: 12, color: AppColors.accent),
               SizedBox(width: 6),
               Text(
-                'Assistant IA en ligne',
+                'Assistant IA',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 11.5,
@@ -1046,7 +1048,7 @@ class AiAssistantPanel extends ConsumerWidget {
         const SizedBox(height: 8),
         Text(
           "L'assistant IA Ndimbeul-Etudiant répond à vos questions sur les universités, "
-          'bourses, logements et formations — en français, à tout moment.',
+          'bourses, logements et formations, en citant ses sources.',
           style: TextStyle(
             color: Colors.white.withValues(alpha: 0.82),
             fontSize: 13.5,
@@ -1589,217 +1591,88 @@ class _OrganismeCard extends StatelessWidget {
 }
 
 // -----------------------------------------------------------------------------
-// Témoignages
+// Elles recrutent — entreprises des offres EN COURS (données réelles). Remplace
+// l'ancienne vitrine « Entreprises partenaires » écrite en dur (aucun partenariat
+// réel) et les témoignages d'illustration, retirés : rien sur l'accueil qui ne
+// vienne pas de la base.
 // -----------------------------------------------------------------------------
 
-class TestimonialsSection extends StatelessWidget {
-  const TestimonialsSection({super.key});
+class EntreprisesQuiRecrutent extends ConsumerWidget {
+  const EntreprisesQuiRecrutent({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final entreprises =
+        ref.watch(dashboardInsightsProvider).valueOrNull?.entreprises ?? const [];
+    // Rien de réel à montrer : la section entière est masquée (pas de faux contenu).
+    if (entreprises.isEmpty) return const SizedBox.shrink();
     final horizontal = context.pageHorizontalPadding;
-    if (!context.isMobile) {
-      return Padding(
-        padding: EdgeInsets.symmetric(horizontal: horizontal),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < kTestimonials.length; i++) ...[
-                if (i > 0) const SizedBox(width: 14),
-                Expanded(
-                  child: _TestimonialCard(
-                    t: kTestimonials[i],
-                    highlighted: i == 1,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      );
+
+    void ouvrir(String nom) {
+      // Liste des offres filtrée sur cette entreprise.
+      ref.read(jobFiltersProvider.notifier).state = JobFilters(q: nom);
+      context.go(RoutePaths.jobs);
     }
-    return SizedBox(
-      height: 210,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(horizontal: horizontal),
-        itemCount: kTestimonials.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 12),
-        itemBuilder: (context, i) => SizedBox(
-          width: 290,
-          child: _TestimonialCard(t: kTestimonials[i], highlighted: i == 1),
-        ),
-      ),
-    );
-  }
-}
 
-class _TestimonialCard extends StatelessWidget {
-  const _TestimonialCard({required this.t, required this.highlighted});
-  final DashboardTestimonial t;
-  final bool highlighted;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = highlighted ? Colors.white : AppColors.textPrimary;
-    final sub = highlighted
-        ? Colors.white.withValues(alpha: 0.7)
-        : AppColors.textSecondary;
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: highlighted
-          ? BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              gradient: const LinearGradient(
-                colors: AppColors.primaryGradient,
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            )
-          : _softCard(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.format_quote_rounded,
-                size: 30,
-                color: highlighted ? AppColors.accent : AppColors.accentDark,
-              ),
-              const Spacer(),
-              for (var i = 0; i < 5; i++)
-                const Icon(
-                  Icons.star_rounded,
-                  size: 15,
-                  color: AppColors.accent,
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: Text(
-              t.quote,
-              style: TextStyle(color: fg, fontSize: 13.5, height: 1.5),
-              overflow: TextOverflow.fade,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 17,
-                backgroundColor: highlighted
-                    ? AppColors.accent
-                    : AppColors.greenSoft,
-                child: Text(
-                  t.name.characters.first,
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      t.name,
-                      style: TextStyle(
-                        color: fg,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13.5,
-                      ),
-                    ),
-                    Text(
-                      t.profile,
-                      style: TextStyle(color: sub, fontSize: 11.5),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// -----------------------------------------------------------------------------
-// Entreprises partenaires (vitrine)
-// -----------------------------------------------------------------------------
-
-class PartnersShowcase extends StatelessWidget {
-  const PartnersShowcase({super.key});
-
-  static const _companies = [
-    ('SONATEL', 'Télécoms', Icons.wifi_tethering_rounded, Color(0xFFFF7900)),
-    ('SenElec', 'Énergie', Icons.bolt_rounded, Color(0xFF0B6E4F)),
-    ('Orange Sn', 'Télécoms', Icons.phone_iphone_rounded, Color(0xFFE66A00)),
-    ('SGBS', 'Banque', Icons.account_balance_rounded, Color(0xFFC0392B)),
-    ('Auchan', 'Distribution', Icons.storefront_rounded, Color(0xFFD62B2B)),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final horizontal = context.pageHorizontalPadding;
-    final tiles = [
-      for (final (name, sector, icon, color) in _companies)
-        _PartnerTile(name: name, sector: sector, icon: icon, color: color),
+    final tuiles = [
+      for (final e in entreprises)
+        _EntrepriseTile(entreprise: e, onTap: () => ouvrir(e.nom)),
     ];
 
-    if (context.isDesktop) {
-      return Padding(
-        padding: EdgeInsets.symmetric(horizontal: horizontal),
-        child: Row(
-          children: [
-            for (var i = 0; i < tiles.length; i++) ...[
-              if (i > 0) const SizedBox(width: 12),
-              Expanded(child: tiles[i]),
-            ],
-          ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DashboardSectionTitle(
+          eyebrow: 'Carrière',
+          title: 'Elles recrutent',
+          subtitle: 'Entreprises qui ont des offres en cours',
+          onSeeAll: () => context.go(RoutePaths.jobs),
         ),
-      );
-    }
-    return SizedBox(
-      height: 86,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(horizontal: horizontal),
-        itemCount: tiles.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 12),
-        itemBuilder: (context, i) => SizedBox(width: 170, child: tiles[i]),
-      ),
+        const SizedBox(height: 16),
+        if (context.isDesktop)
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: horizontal),
+            child: GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              childAspectRatio: 4.2,
+              children: tuiles,
+            ),
+          )
+        else
+          SizedBox(
+            height: 76,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(horizontal: horizontal),
+              itemCount: tuiles.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (context, i) => SizedBox(width: 220, child: tuiles[i]),
+            ),
+          ),
+      ],
     );
   }
 }
 
-class _PartnerTile extends StatelessWidget {
-  const _PartnerTile({
-    required this.name,
-    required this.sector,
-    required this.icon,
-    required this.color,
-  });
+class _EntrepriseTile extends StatelessWidget {
+  const _EntrepriseTile({required this.entreprise, required this.onTap});
 
-  final String name;
-  final String sector;
-  final IconData icon;
-  final Color color;
+  final EntrepriseQuiRecrute entreprise;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final n = entreprise.nombreOffres;
     return Material(
       color: AppColors.surface,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        onTap: () => context.go(RoutePaths.jobs),
+        onTap: onTap,
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -1808,15 +1681,7 @@ class _PartnerTile extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(icon, color: color, size: 22),
-              ),
+              CompanyLogo(name: entreprise.nom, size: 44),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -1824,17 +1689,19 @@ class _PartnerTile extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      name,
+                      entreprise.nom,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: context.textTheme.titleMedium?.copyWith(
-                        fontSize: 13.5,
-                      ),
+                      style: context.textTheme.titleMedium?.copyWith(fontSize: 13.5),
                     ),
-                    Text(sector, style: context.textTheme.labelSmall),
+                    Text(
+                      n == 1 ? '1 offre en cours' : '$n offres en cours',
+                      style: context.textTheme.labelSmall,
+                    ),
                   ],
                 ),
               ),
+              const Icon(Icons.chevron_right_rounded, color: AppColors.textSecondary),
             ],
           ),
         ),
@@ -1876,7 +1743,7 @@ class FinalCallToAction extends StatelessWidget {
         const SizedBox(height: 8),
         Text(
           isGuest
-              ? 'Rejoignez des milliers de lycéens et d’étudiants sénégalais qui préparent leur avenir avec Ndimbeul.'
+              ? 'Créez un compte gratuit pour accéder aux universités, aux offres et à l’assistant IA.'
               : voitOrientation
               ? 'Faites le point sur votre orientation en lançant une simulation de votre bac.'
               : 'Découvrez les dernières offres, concours et bourses trouvés par la veille IA.',
@@ -1924,8 +1791,9 @@ class FinalCallToAction extends StatelessWidget {
                 : 'Voir les offres',
           ),
         ),
+        // Visiteur : l'assistant demande un compte -> on propose directement la connexion.
         OutlinedButton.icon(
-          onPressed: () => context.go(RoutePaths.chat),
+          onPressed: () => isGuest ? context.push(RoutePaths.login) : context.go(RoutePaths.chat),
           style: OutlinedButton.styleFrom(
             foregroundColor: AppColors.primary,
             side: const BorderSide(color: AppColors.primary, width: 1.3),
@@ -1935,8 +1803,8 @@ class FinalCallToAction extends StatelessWidget {
             ),
             textStyle: const TextStyle(fontWeight: FontWeight.w700),
           ),
-          icon: const Icon(Icons.smart_toy_rounded, size: 19),
-          label: const Text('Parler à l’IA'),
+          icon: Icon(isGuest ? Icons.login_rounded : Icons.smart_toy_rounded, size: 19),
+          label: Text(isGuest ? 'Se connecter' : 'Parler à l’IA'),
         ),
       ],
     );

@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/router/route_paths.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_spacing.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../features/auth/presentation/providers/auth_provider.dart';
 import '../../../../features/universities/presentation/providers/formation_provider.dart';
 import '../../../../shared/extensions/context_extensions.dart';
+import '../../../../shared/widgets/content_max_width.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/skeleton_loader.dart';
 import '../../domain/entities/profil_academique.dart';
@@ -16,6 +18,7 @@ import '../../domain/entities/profil_lyceen.dart';
 import '../../../../shared/widgets/bouton_actualiser.dart';
 import '../../../../shared/widgets/bouton_retour.dart';
 import '../providers/profile_provider.dart';
+import '../widgets/securite_compte.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -47,117 +50,327 @@ class ProfileScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
-        children: [
-          Row(
+      body: LayoutBuilder(
+        builder: (context, contraintes) {
+          // Large écran : profil académique à gauche, raccourcis + sécurité à droite.
+          final deuxColonnes = contraintes.maxWidth >= 900;
+          final identite = _CarteIdentite(
+            initiale: user?.initiale ?? '?',
+            nom: user?.nomComplet ?? '',
+            email: user?.email ?? '',
+            statut: user?.role?.label ?? '',
+          );
+          final raccourcis = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              CircleAvatar(
-                radius: 28,
-                backgroundColor: AppColors.primary,
-                child: Text(
-                  user?.initiale ?? '?',
-                  style: const TextStyle(
-                    color: AppColors.accent,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
+              _ProfileLinkTile(
+                icon: Icons.forum_outlined,
+                title: 'Historique des conversations IA',
+                onTap: () => context.push(RoutePaths.chatHistory),
               ),
-              const SizedBox(width: 14),
-              Expanded(
+              if (user?.role?.voitEmplois ?? true) ...[
+                const SizedBox(height: 10),
+                _ProfileLinkTile(
+                  icon: Icons.bookmark_border_rounded,
+                  title: 'Offres suivies',
+                  onTap: () => context.push(RoutePaths.jobsFavorites),
+                ),
+              ],
+              if (user?.role?.isAdmin ?? false) ...[
+                const SizedBox(height: 10),
+                _ProfileLinkTile(
+                  icon: Icons.admin_panel_settings_outlined,
+                  title: 'Back-office administration',
+                  onTap: () => context.push(RoutePaths.admin),
+                ),
+              ],
+            ],
+          );
+          final formationsSuivies = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Formations suivies', style: context.textTheme.headlineMedium),
+              const SizedBox(height: 10),
+              Consumer(
+                builder: (context, ref, _) {
+                  final favoritesAsync = ref.watch(favoriteFormationsProvider);
+                  return favoritesAsync.when(
+                    loading: () => const SkeletonLoader(height: 60),
+                    error: (error, _) => Text(
+                      error is Failure ? error.message : 'Formations suivies indisponibles.',
+                      style: context.textTheme.bodyMedium,
+                    ),
+                    data: (formations) => formations.isEmpty
+                        ? Text(
+                            'Ajoutez des formations à vos favoris depuis une fiche université.',
+                            style: context.textTheme.bodyMedium,
+                          )
+                        : Column(
+                            children: formations
+                                .map(
+                                  (f) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: _ProfileLinkTile(
+                                      icon: Icons.school_outlined,
+                                      title: f.intitule,
+                                      subtitle: f.universiteNom,
+                                      onTap: () => context
+                                          .push(RoutePaths.universityDetailPath(f.universiteId)),
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                  );
+                },
+              ),
+            ],
+          );
+          final securite = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Sécurité du compte', style: context.textTheme.headlineMedium),
+              const SizedBox(height: 10),
+              const SecuriteCompte(),
+            ],
+          );
+          final academique = _Carte(
+            titre: 'Mon parcours',
+            child: profileAsync.when(
+              loading: () => const Column(
+                children: [
+                  SkeletonLoader(height: 20),
+                  SizedBox(height: 12),
+                  SkeletonLoader(height: 200),
+                ],
+              ),
+              error: (error, _) => EmptyState(
+                icon: Icons.error_outline_rounded,
+                title: 'Impossible de charger le profil',
+                message: error is Failure ? error.message : null,
+              ),
+              data: (profil) => switch (profil) {
+                ProfilAcademiqueLyceen(:final profil) => _LyceenForm(profil: profil),
+                ProfilAcademiqueEtudiant(:final profil) => _EtudiantForm(profil: profil),
+                ProfilAcademiqueDiplome(:final profil) => _DiplomeForm(profil: profil),
+              },
+            ),
+          );
+
+          return ListView(
+            padding: EdgeInsets.fromLTRB(
+              context.pageHorizontalPadding, 16, context.pageHorizontalPadding, 100),
+            children: [
+              ContentMaxWidth(
+                maxWidth: 1200,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(user?.nomComplet ?? '', style: context.textTheme.headlineMedium),
-                    const SizedBox(height: 2),
-                    Text(user?.email ?? '', style: context.textTheme.bodyMedium),
-                    const SizedBox(height: 4),
-                    Text(user?.role?.label ?? '', style: context.textTheme.labelSmall),
+                    identite,
+                    const SizedBox(height: 20),
+                    if (deuxColonnes)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 3, child: academique),
+                          const SizedBox(width: 24),
+                          Expanded(
+                            flex: 2,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                raccourcis,
+                                const SizedBox(height: 24),
+                                securite,
+                                const SizedBox(height: 24),
+                                formationsSuivies,
+                              ],
+                            ),
+                          ),
+                        ],
+                      )
+                    else ...[
+                      raccourcis,
+                      const SizedBox(height: 20),
+                      academique,
+                      const SizedBox(height: 24),
+                      formationsSuivies,
+                      const SizedBox(height: 24),
+                      securite,
+                    ],
                   ],
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 24),
-          _ProfileLinkTile(
-            icon: Icons.forum_outlined,
-            title: 'Historique des conversations IA',
-            onTap: () => context.push(RoutePaths.chatHistory),
-          ),
-          if (user?.role?.voitEmplois ?? true) ...[
-            const SizedBox(height: 10),
-            _ProfileLinkTile(
-              icon: Icons.bookmark_border_rounded,
-              title: 'Offres suivies',
-              onTap: () => context.push(RoutePaths.jobsFavorites),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// En-tête du profil : avatar, nom, e-mail, statut.
+class _CarteIdentite extends StatelessWidget {
+  const _CarteIdentite({
+    required this.initiale,
+    required this.nom,
+    required this.email,
+    required this.statut,
+  });
+
+  final String initiale;
+  final String nom;
+  final String email;
+  final String statut;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Carte(
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 28,
+            backgroundColor: AppColors.primary,
+            child: Text(
+              initiale,
+              style: const TextStyle(
+                color: AppColors.accent,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+              ),
             ),
-          ],
-          if (user?.role?.isAdmin ?? false) ...[
-            const SizedBox(height: 10),
-            _ProfileLinkTile(
-              icon: Icons.admin_panel_settings_outlined,
-              title: 'Back-office administration',
-              onTap: () => context.push(RoutePaths.admin),
-            ),
-          ],
-          const SizedBox(height: 24),
-          Text('Formations suivies', style: context.textTheme.headlineMedium),
-          const SizedBox(height: 10),
-          Consumer(
-            builder: (context, ref, _) {
-              final favoritesAsync = ref.watch(favoriteFormationsProvider);
-              return favoritesAsync.when(
-                loading: () => const SkeletonLoader(height: 60),
-                error: (error, _) => Text(
-                  error is Failure ? error.message : 'Formations suivies indisponibles.',
-                  style: context.textTheme.bodyMedium,
-                ),
-                data: (formations) => formations.isEmpty
-                    ? Text(
-                        'Ajoutez des formations à vos favoris depuis une fiche université.',
-                        style: context.textTheme.bodyMedium,
-                      )
-                    : Column(
-                        children: formations
-                            .map(
-                              (f) => Padding(
-                                padding: const EdgeInsets.only(bottom: 8),
-                                child: _ProfileLinkTile(
-                                  icon: Icons.school_outlined,
-                                  title: f.intitule,
-                                  subtitle: f.universiteNom,
-                                  onTap: () => context
-                                      .push(RoutePaths.universityDetailPath(f.universiteId)),
-                                ),
-                              ),
-                            )
-                            .toList(),
-                      ),
-              );
-            },
           ),
-          const SizedBox(height: 28),
-          profileAsync.when(
-            loading: () => const Column(
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SkeletonLoader(height: 20),
-                SizedBox(height: 12),
-                SkeletonLoader(height: 200),
+                Text(nom, style: context.textTheme.headlineMedium),
+                const SizedBox(height: 2),
+                Text(email, style: context.textTheme.bodyMedium),
+                const SizedBox(height: 4),
+                Text(statut, style: context.textTheme.labelSmall),
               ],
             ),
-            error: (error, _) => EmptyState(
-              icon: Icons.error_outline_rounded,
-              title: 'Impossible de charger le profil',
-              message: error is Failure ? error.message : null,
-            ),
-            data: (profil) => switch (profil) {
-              ProfilAcademiqueLyceen(:final profil) => _LyceenForm(profil: profil),
-              ProfilAcademiqueEtudiant(:final profil) => _EtudiantForm(profil: profil),
-              ProfilAcademiqueDiplome(:final profil) => _DiplomeForm(profil: profil),
-            },
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Bloc blanc bordé, avec titre facultatif.
+class _Carte extends StatelessWidget {
+  const _Carte({required this.child, this.titre});
+
+  final Widget child;
+  final String? titre;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (titre != null) ...[
+            Text(titre!, style: context.textTheme.headlineMedium),
+            const SizedBox(height: 14),
+          ],
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// Champs du formulaire en 2 colonnes dès que la largeur le permet (une seule sur
+/// téléphone). Un enfant [_Large] occupe toute la largeur.
+class _GrilleChamps extends StatelessWidget {
+  const _GrilleChamps({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        const espace = 20.0;
+        final colonnes = c.maxWidth >= 560 ? 2 : 1;
+        final largeur = (c.maxWidth - espace * (colonnes - 1)) / colonnes;
+        return Wrap(
+          spacing: espace,
+          runSpacing: 18,
+          children: [
+            for (final enfant in children)
+              SizedBox(
+                width: enfant is _Large ? c.maxWidth : largeur,
+                child: enfant,
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Champ qui occupe toute la largeur de la grille.
+class _Large extends StatelessWidget {
+  const _Large(this.child);
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
+}
+
+/// Libellé + contenu (puces, menus…) d'un champ de la grille.
+class _ChampTitre extends StatelessWidget {
+  const _ChampTitre({required this.titre, required this.child});
+
+  final String titre;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(titre, style: context.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        child,
+      ],
+    );
+  }
+}
+
+/// Bouton « Enregistrer » commun aux trois formulaires.
+class _BoutonEnregistrer extends StatelessWidget {
+  const _BoutonEnregistrer({required this.enCours, required this.onPressed});
+
+  final bool enCours;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: SizedBox(
+        width: context.isMobile ? double.infinity : 220,
+        child: FilledButton(
+          onPressed: enCours ? null : onPressed,
+          child: enCours
+              ? const SizedBox(
+                  height: 18,
+                  width: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                )
+              : const Text('Enregistrer'),
+        ),
       ),
     );
   }
@@ -282,125 +495,124 @@ class _LyceenFormState extends ConsumerState<_LyceenForm> {
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _CompletionBar(completude: widget.profil.completude),
+        const SizedBox(height: 20),
+        _GrilleChamps(
+          children: [
+            _ChampTitre(
+              titre: 'Série au Bac',
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final serie in _series)
+                    ChoiceChip(
+                      label: Text(serie),
+                      selected: _draft.serieBac == serie,
+                      onSelected: (_) => setState(() => _draft = _draft.copyWith(serieBac: serie)),
+                    ),
+                ],
+              ),
+            ),
+            _ChampTitre(
+              titre: 'Moyenne générale (/20)',
+              child: TextField(
+                controller: _moyenneController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(hintText: 'Ex : 13,5'),
+                onChanged: (v) => _draft =
+                    _draft.copyWith(moyenneGenerale: double.tryParse(v.replaceAll(',', '.'))),
+              ),
+            ),
+            _ChampTitre(
+              titre: 'Année de terminale',
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final annee in [2025, 2026, 2027])
+                    ChoiceChip(
+                      label: Text('$annee'),
+                      selected: _draft.anneeTerminale == annee,
+                      onSelected: (_) =>
+                          setState(() => _draft = _draft.copyWith(anneeTerminale: annee)),
+                    ),
+                ],
+              ),
+            ),
+            _ChampTitre(
+              titre: 'Région cible',
+              child: DropdownButtonFormField<String>(
+                initialValue: _draft.regionCible,
+                hint: const Text('Choisir une région'),
+                items: [
+                  for (final region in _regions)
+                    DropdownMenuItem(value: region, child: Text(region)),
+                ],
+                onChanged: (v) => setState(() => _draft = _draft.copyWith(regionCible: v)),
+              ),
+            ),
+            _ChampTitre(
+              titre: 'Préférence établissement',
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final pref in PrefEtablissement.values)
+                    ChoiceChip(
+                      label: Text(pref.label),
+                      selected: _draft.prefPublicPrive == pref,
+                      onSelected: (_) =>
+                          setState(() => _draft = _draft.copyWith(prefPublicPrive: pref)),
+                    ),
+                ],
+              ),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Mobilité géographique'),
+              subtitle: const Text('Prêt(e) à étudier en dehors de ma région'),
+              value: _draft.mobilite,
+              activeThumbColor: AppColors.primary,
+              onChanged: (v) => setState(() => _draft = _draft.copyWith(mobilite: v)),
+            ),
+            _ChampTitre(
+              titre: 'Passions / centres d\'intérêt',
+              child: _ChipInput(
+                controller: _passionsController,
+                values: _draft.passions,
+                onChanged: (values) => setState(() => _draft = _draft.copyWith(passions: values)),
+                hint: 'Ex : Médecine, Informatique...',
+              ),
+            ),
+            _ChampTitre(
+              titre: 'Matières fortes',
+              child: _ChipInput(
+                controller: _matieresController,
+                values: _draft.matieresFortes,
+                onChanged: (values) =>
+                    setState(() => _draft = _draft.copyWith(matieresFortes: values)),
+                hint: 'Ex : Mathématiques, Physique-Chimie...',
+              ),
+            ),
+            _Large(
+              _ChampTitre(
+                titre: 'Métiers envisagés',
+                child: _ChipInput(
+                  controller: _metiersController,
+                  values: _draft.metiersEnvisages,
+                  onChanged: (values) =>
+                      setState(() => _draft = _draft.copyWith(metiersEnvisages: values)),
+                  hint: 'Ex : Médecin, Ingénieur...',
+                ),
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: 24),
-        Text('Série au Bac', style: context.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final serie in _series)
-              ChoiceChip(
-                label: Text(serie),
-                selected: _draft.serieBac == serie,
-                onSelected: (_) => setState(() => _draft = _draft.copyWith(serieBac: serie)),
-              ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        TextField(
-          controller: _moyenneController,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(labelText: 'Moyenne générale (/20)'),
-          onChanged: (v) =>
-              _draft = _draft.copyWith(moyenneGenerale: double.tryParse(v)),
-        ),
-        const SizedBox(height: 16),
-        Text('Année de terminale', style: context.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final annee in [2025, 2026, 2027])
-              ChoiceChip(
-                label: Text('$annee'),
-                selected: _draft.anneeTerminale == annee,
-                onSelected: (_) =>
-                    setState(() => _draft = _draft.copyWith(anneeTerminale: annee)),
-              ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        Text('Région cible', style: context.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<String>(
-          initialValue: _draft.regionCible,
-          hint: const Text('Choisir une région'),
-          items: [
-            for (final region in _regions) DropdownMenuItem(value: region, child: Text(region)),
-          ],
-          onChanged: (v) => setState(() => _draft = _draft.copyWith(regionCible: v)),
-        ),
-        const SizedBox(height: 20),
-        Text('Préférence établissement', style: context.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final pref in PrefEtablissement.values)
-              ChoiceChip(
-                label: Text(pref.label),
-                selected: _draft.prefPublicPrive == pref,
-                onSelected: (_) =>
-                    setState(() => _draft = _draft.copyWith(prefPublicPrive: pref)),
-              ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Mobilité géographique'),
-          subtitle: const Text('Prêt(e) à étudier en dehors de ma région'),
-          value: _draft.mobilite,
-          activeThumbColor: AppColors.primary,
-          onChanged: (v) => setState(() => _draft = _draft.copyWith(mobilite: v)),
-        ),
-        const SizedBox(height: 12),
-        Text('Passions / centres d\'intérêt', style: context.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        _ChipInput(
-          controller: _passionsController,
-          values: _draft.passions,
-          onChanged: (values) => setState(() => _draft = _draft.copyWith(passions: values)),
-          hint: 'Ex : Médecine, Informatique...',
-        ),
-        const SizedBox(height: 12),
-        Text('Matières fortes', style: context.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        _ChipInput(
-          controller: _matieresController,
-          values: _draft.matieresFortes,
-          onChanged: (values) =>
-              setState(() => _draft = _draft.copyWith(matieresFortes: values)),
-          hint: 'Ex : Mathématiques, Physique-Chimie...',
-        ),
-        const SizedBox(height: 12),
-        Text('Métiers envisagés', style: context.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        _ChipInput(
-          controller: _metiersController,
-          values: _draft.metiersEnvisages,
-          onChanged: (values) =>
-              setState(() => _draft = _draft.copyWith(metiersEnvisages: values)),
-          hint: 'Ex : Médecin, Ingénieur...',
-        ),
-        const SizedBox(height: 28),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton(
-            onPressed: _saving ? null : _save,
-            child: _saving
-                ? const SizedBox(
-                    height: 18,
-                    width: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                  )
-                : const Text('Enregistrer'),
-          ),
-        ),
+        _BoutonEnregistrer(enCours: _saving, onPressed: _save),
       ],
     );
   }
@@ -451,72 +663,68 @@ class _EtudiantFormState extends ConsumerState<_EtudiantForm> {
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
-          controller: _universiteController,
-          decoration: const InputDecoration(labelText: 'Université actuelle'),
-          onChanged: (v) => _draft = _draft.copyWith(universiteActuelle: v),
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _formationController,
-          decoration: const InputDecoration(labelText: 'Formation actuelle'),
-          onChanged: (v) => _draft = _draft.copyWith(formationActuelle: v),
-        ),
-        const SizedBox(height: 20),
-        Text('Niveau actuel', style: context.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
+        _GrilleChamps(
           children: [
-            for (final niveau in NiveauEtudiant.values)
-              ChoiceChip(
-                label: Text(niveau.label),
-                selected: _draft.niveauActuel == niveau,
-                onSelected: (_) => setState(() => _draft = _draft.copyWith(niveauActuel: niveau)),
+            _ChampTitre(
+              titre: 'Université actuelle',
+              child: TextField(
+                controller: _universiteController,
+                onChanged: (v) => _draft = _draft.copyWith(universiteActuelle: v),
               ),
+            ),
+            _ChampTitre(
+              titre: 'Formation actuelle',
+              child: TextField(
+                controller: _formationController,
+                onChanged: (v) => _draft = _draft.copyWith(formationActuelle: v),
+              ),
+            ),
+            _ChampTitre(
+              titre: 'Niveau actuel',
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final niveau in NiveauEtudiant.values)
+                    ChoiceChip(
+                      label: Text(niveau.label),
+                      selected: _draft.niveauActuel == niveau,
+                      onSelected: (_) =>
+                          setState(() => _draft = _draft.copyWith(niveauActuel: niveau)),
+                    ),
+                ],
+              ),
+            ),
+            _ChampTitre(
+              titre: 'Domaines d\'intérêt',
+              child: _ChipInput(
+                controller: _domainesController,
+                values: _draft.domainesInterets,
+                onChanged: (values) =>
+                    setState(() => _draft = _draft.copyWith(domainesInterets: values)),
+                hint: 'Ajouter un domaine',
+              ),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Je recherche un stage'),
+              value: _draft.rechercheStage,
+              activeThumbColor: AppColors.primary,
+              onChanged: (v) => setState(() => _draft = _draft.copyWith(rechercheStage: v)),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Je recherche un emploi'),
+              value: _draft.rechercheEmploi,
+              activeThumbColor: AppColors.primary,
+              onChanged: (v) => setState(() => _draft = _draft.copyWith(rechercheEmploi: v)),
+            ),
           ],
         ),
-        const SizedBox(height: 20),
-        Text('Domaines d\'intérêt', style: context.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        _ChipInput(
-          controller: _domainesController,
-          values: _draft.domainesInterets,
-          onChanged: (values) =>
-              setState(() => _draft = _draft.copyWith(domainesInterets: values)),
-          hint: 'Ajouter un domaine',
-        ),
-        const SizedBox(height: 16),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Je recherche un stage'),
-          value: _draft.rechercheStage,
-          activeThumbColor: AppColors.primary,
-          onChanged: (v) => setState(() => _draft = _draft.copyWith(rechercheStage: v)),
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Je recherche un emploi'),
-          value: _draft.rechercheEmploi,
-          activeThumbColor: AppColors.primary,
-          onChanged: (v) => setState(() => _draft = _draft.copyWith(rechercheEmploi: v)),
-        ),
-        const SizedBox(height: 28),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton(
-            onPressed: _saving ? null : _save,
-            child: _saving
-                ? const SizedBox(
-                    height: 18,
-                    width: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                  )
-                : const Text('Enregistrer'),
-          ),
-        ),
+        const SizedBox(height: 24),
+        _BoutonEnregistrer(enCours: _saving, onPressed: _save),
       ],
     );
   }
@@ -562,54 +770,51 @@ class _DiplomeFormState extends ConsumerState<_DiplomeForm> {
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
-          controller: _dernierDiplomeController,
-          decoration: const InputDecoration(labelText: 'Dernier diplôme obtenu'),
-          onChanged: (v) => _draft = _draft.copyWith(dernierDiplome: v),
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _domaineController,
-          decoration: const InputDecoration(labelText: 'Domaine'),
-          onChanged: (v) => _draft = _draft.copyWith(domaine: v),
-        ),
-        const SizedBox(height: 20),
-        Text('Situation actuelle', style: context.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        _GrilleChamps(
           children: [
-            for (final situation in SituationActuelle.values)
-              ChoiceChip(
-                label: Text(situation.label),
-                selected: _draft.situationActuelle == situation,
-                onSelected: (_) => setState(() => _draft = _draft.copyWith(situationActuelle: situation)),
+            _ChampTitre(
+              titre: 'Dernier diplôme obtenu',
+              child: TextField(
+                controller: _dernierDiplomeController,
+                onChanged: (v) => _draft = _draft.copyWith(dernierDiplome: v),
               ),
+            ),
+            _ChampTitre(
+              titre: 'Domaine',
+              child: TextField(
+                controller: _domaineController,
+                onChanged: (v) => _draft = _draft.copyWith(domaine: v),
+              ),
+            ),
+            _ChampTitre(
+              titre: 'Situation actuelle',
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final situation in SituationActuelle.values)
+                    ChoiceChip(
+                      label: Text(situation.label),
+                      selected: _draft.situationActuelle == situation,
+                      onSelected: (_) =>
+                          setState(() => _draft = _draft.copyWith(situationActuelle: situation)),
+                    ),
+                ],
+              ),
+            ),
+            _ChampTitre(
+              titre: 'Entreprise',
+              child: TextField(
+                controller: _entrepriseController,
+                onChanged: (v) => _draft = _draft.copyWith(entreprise: v),
+              ),
+            ),
           ],
         ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _entrepriseController,
-          decoration: const InputDecoration(labelText: 'Entreprise'),
-          onChanged: (v) => _draft = _draft.copyWith(entreprise: v),
-        ),
-        const SizedBox(height: 28),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton(
-            onPressed: _saving ? null : _save,
-            child: _saving
-                ? const SizedBox(
-                    height: 18,
-                    width: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                  )
-                : const Text('Enregistrer'),
-          ),
-        ),
+        const SizedBox(height: 24),
+        _BoutonEnregistrer(enCours: _saving, onPressed: _save),
       ],
     );
   }

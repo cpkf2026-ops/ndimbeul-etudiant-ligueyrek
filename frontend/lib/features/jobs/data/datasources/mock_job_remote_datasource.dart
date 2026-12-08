@@ -139,6 +139,8 @@ class MockJobRemoteDataSource implements JobRemoteDataSource {
     JobType? type,
     String? niveauRequis,
     DateTime? dateLimiteAvant,
+    String? q,
+    int? publieDepuis,
     int page = 1,
     int perPage = 20,
   }) async {
@@ -148,6 +150,10 @@ class MockJobRemoteDataSource implements JobRemoteDataSource {
       if (region != null && j.region != region) return false;
       if (type != null && j.type != type) return false;
       if (niveauRequis != null && j.niveauRequis != niveauRequis) return false;
+      if (q != null && q.isNotEmpty) {
+        final texte = '${j.intitule} ${j.entreprise} ${j.domaine}'.toLowerCase();
+        if (!q.toLowerCase().split(' ').every(texte.contains)) return false;
+      }
       if (dateLimiteAvant != null &&
           j.dateLimite != null &&
           j.dateLimite!.isAfter(dateLimiteAvant)) {

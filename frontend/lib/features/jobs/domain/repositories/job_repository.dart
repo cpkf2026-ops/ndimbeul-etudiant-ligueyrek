@@ -9,6 +9,8 @@ abstract interface class JobRepository {
     JobType? type,
     String? niveauRequis,
     DateTime? dateLimiteAvant,
+    String? q,
+    int? publieDepuis,
     int page = 1,
     int perPage = 20,
   });

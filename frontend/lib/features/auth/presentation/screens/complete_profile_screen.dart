@@ -100,6 +100,18 @@ class _StatutFormState extends ConsumerState<_StatutForm> {
 
   bool _isSubmitting = false;
 
+  /// Vrai après un premier clic sur « Continuer » : les champs obligatoires vides
+  /// passent alors en rouge, avec un message sous chacun.
+  bool _tentative = false;
+
+  /// Message d'erreur d'un champ obligatoire, seulement après une tentative d'envoi.
+  String? _erreur(bool vide) => _tentative && vide ? 'Ce champ est obligatoire' : null;
+
+  /// Efface l'erreur dès que l'utilisateur corrige un champ texte.
+  void _saisie(String _) {
+    if (_tentative) setState(() {});
+  }
+
   static const _series = ['S1', 'S2', 'S3', 'L', 'L1', 'L2', 'ES', 'STI2D', 'STG'];
   static const _niveaux = [('seconde', 'Seconde'), ('premiere', 'Première'), ('terminale', 'Terminale')];
   static const _niveauxEtudiant = ['L1', 'L2', 'L3', 'M1', 'M2', 'Doctorat'];
@@ -163,6 +175,7 @@ class _StatutFormState extends ConsumerState<_StatutForm> {
   Future<void> _submit() async {
     final missing = _missingFields;
     if (missing.isNotEmpty) {
+      setState(() => _tentative = true);
       context.showSnack('Champ obligatoire manquant : ${missing.join(', ')}', isError: true);
       return;
     }
@@ -184,6 +197,16 @@ class _StatutFormState extends ConsumerState<_StatutForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Text.rich(
+          TextSpan(
+            style: context.textTheme.labelSmall,
+            children: const [
+              TextSpan(text: '*', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w800)),
+              TextSpan(text: ' Champ obligatoire'),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
         switch (widget.statut) {
           UserRole.lyceen => _lyceenFields(context),
           UserRole.etudiant => _etudiantFields(context),
@@ -209,52 +232,62 @@ class _StatutFormState extends ConsumerState<_StatutForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Série au Bac', style: context.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final serie in _series)
-              ChoiceChip(
-                label: Text(serie),
-                selected: _serieBac == serie,
-                onSelected: (_) => setState(() => _serieBac = serie),
-              ),
-          ],
+        GroupeChoixRequis(
+          label: 'Série au Bac',
+          erreur: _erreur(_serieBac == null),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final serie in _series)
+                ChoiceChip(
+                  label: Text(serie),
+                  selected: _serieBac == serie,
+                  onSelected: (_) => setState(() => _serieBac = serie),
+                ),
+            ],
+          ),
         ),
         const SizedBox(height: 20),
-        Text('Niveau', style: context.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final (value, label) in _niveaux)
-              ChoiceChip(
-                label: Text(label),
-                selected: _niveau == value,
-                onSelected: (_) => setState(() => _niveau = value),
-              ),
-          ],
+        GroupeChoixRequis(
+          label: 'Niveau',
+          erreur: _erreur(_niveau == null),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (value, label) in _niveaux)
+                ChoiceChip(
+                  label: Text(label),
+                  selected: _niveau == value,
+                  onSelected: (_) => setState(() => _niveau = value),
+                ),
+            ],
+          ),
         ),
         const SizedBox(height: 16),
         AuthFormField(
           label: 'Établissement',
           controller: _etablissementController,
+          requis: true,
+          erreur: _erreur(_etablissementController.text.trim().isEmpty),
+          onChanged: _saisie,
         ),
         const SizedBox(height: 16),
-        Text('Année de terminale prévue', style: context.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final annee in [2026, 2027, 2028])
-              ChoiceChip(
-                label: Text('$annee'),
-                selected: _anneeTerminale == annee,
-                onSelected: (_) => setState(() => _anneeTerminale = annee),
-              ),
-          ],
+        GroupeChoixRequis(
+          label: 'Année de terminale prévue',
+          requis: false,
+          child: Wrap(
+            spacing: 8,
+            children: [
+              for (final annee in [2026, 2027, 2028])
+                ChoiceChip(
+                  label: Text('$annee'),
+                  selected: _anneeTerminale == annee,
+                  onSelected: (_) => setState(() => _anneeTerminale = annee),
+                ),
+            ],
+          ),
         ),
       ],
     );
@@ -267,25 +300,34 @@ class _StatutFormState extends ConsumerState<_StatutForm> {
         AuthFormField(
           label: 'Université / institut actuel',
           controller: _universiteController,
+          requis: true,
+          erreur: _erreur(_universiteController.text.trim().isEmpty),
+          onChanged: _saisie,
         ),
         const SizedBox(height: 16),
         AuthFormField(
           label: 'Filière / domaine d\'études',
           controller: _formationController,
+          requis: true,
+          erreur: _erreur(_formationController.text.trim().isEmpty),
+          onChanged: _saisie,
         ),
         const SizedBox(height: 16),
-        Text('Niveau actuel', style: context.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final niveau in _niveauxEtudiant)
-              ChoiceChip(
-                label: Text(niveau),
-                selected: _niveauActuel == niveau,
-                onSelected: (_) => setState(() => _niveauActuel = niveau),
-              ),
-          ],
+        GroupeChoixRequis(
+          label: 'Niveau actuel',
+          erreur: _erreur(_niveauActuel == null),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final niveau in _niveauxEtudiant)
+                ChoiceChip(
+                  label: Text(niveau),
+                  selected: _niveauActuel == niveau,
+                  onSelected: (_) => setState(() => _niveauActuel = niveau),
+                ),
+            ],
+          ),
         ),
       ],
     );
@@ -298,6 +340,9 @@ class _StatutFormState extends ConsumerState<_StatutForm> {
         AuthFormField(
           label: 'Dernier diplôme obtenu',
           controller: _dernierDiplomeController,
+          requis: true,
+          erreur: _erreur(_dernierDiplomeController.text.trim().isEmpty),
+          onChanged: _saisie,
         ),
         const SizedBox(height: 16),
         AuthFormField(
@@ -305,19 +350,21 @@ class _StatutFormState extends ConsumerState<_StatutForm> {
           controller: _domaineController,
         ),
         const SizedBox(height: 16),
-        Text('Situation actuelle', style: context.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final (value, label) in _situations)
-              ChoiceChip(
-                label: Text(label),
-                selected: _situationActuelle == value,
-                onSelected: (_) => setState(() => _situationActuelle = value),
-              ),
-          ],
+        GroupeChoixRequis(
+          label: 'Situation actuelle',
+          erreur: _erreur(_situationActuelle == null),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (value, label) in _situations)
+                ChoiceChip(
+                  label: Text(label),
+                  selected: _situationActuelle == value,
+                  onSelected: (_) => setState(() => _situationActuelle = value),
+                ),
+            ],
+          ),
         ),
       ],
     );

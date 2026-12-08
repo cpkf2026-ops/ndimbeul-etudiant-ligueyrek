@@ -94,6 +94,7 @@ class JobFavoritesScreen extends ConsumerWidget {
                                 delay: Duration(milliseconds: 40 * (i % 8)),
                                 child: JobCard(
                                   job: jobs[i],
+                                  hauteurFixe: 196,
                                   onTap: () =>
                                       context.push(RoutePaths.jobDetailPath(jobs[i].id)),
                                   onFavoriteTap: () => ref

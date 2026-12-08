@@ -49,13 +49,25 @@ class TendanceOffres {
   final List<String> domaines;
 }
 
+/// Entreprise qui a des offres en cours (section « Elles recrutent » de l'accueil).
+class EntrepriseQuiRecrute {
+  const EntrepriseQuiRecrute({required this.nom, required this.nombreOffres});
+  final String nom;
+  final int nombreOffres;
+}
+
 class DashboardInsights {
   const DashboardInsights({
     required this.echeances,
     required this.tendances,
     required this.nbOffres,
     required this.infosLogement,
+    this.entreprises = const [],
   });
+
+  /// Entreprises des offres en cours, de la plus active à la moins active (données réelles,
+  /// à la place des « entreprises partenaires » écrites en dur).
+  final List<EntrepriseQuiRecrute> entreprises;
 
   final List<Echeance> echeances;
   final List<TendanceOffres> tendances;
@@ -200,7 +212,25 @@ final dashboardInsightsProvider = FutureProvider<DashboardInsights>((
           .toList()
         ..sort((a, b) => b.datePublication.compareTo(a.datePublication));
 
+  // 5. Entreprises qui recrutent : celles des offres en cours (emploi, stage, alternance).
+  const recrutement = {JobType.emploi, JobType.stage, JobType.alternance};
+  final parEntreprise = <String, int>{};
+  for (final o in offres.where((o) => !o.expiree && recrutement.contains(o.type))) {
+    final nom = o.entreprise.trim();
+    final bas = nom.toLowerCase();
+    if (nom.length < 2 || bas.startsWith('non pr') || bas.contains('confidenti') || bas.contains('anonyme')) {
+      continue;
+    }
+    parEntreprise[nom] = (parEntreprise[nom] ?? 0) + 1;
+  }
+  final entreprises = (parEntreprise.entries.toList()
+        ..sort((a, b) => b.value != a.value ? b.value.compareTo(a.value) : a.key.compareTo(b.key)))
+      .take(6)
+      .map((e) => EntrepriseQuiRecrute(nom: e.key, nombreOffres: e.value))
+      .toList();
+
   return DashboardInsights(
+    entreprises: entreprises,
     echeances: [...dateLimites, ...annonces].take(4).toList(),
     tendances: tendances.take(5).toList(),
     nbOffres: offres.where((o) => !o.expiree).length,
@@ -219,6 +249,6 @@ final chiffresClesProvider = FutureProvider<List<DashboardKeyFigure>>((ref) asyn
     DashboardKeyFigure(value: nombre('etablissements'), suffix: '', label: 'Établissements'),
     DashboardKeyFigure(value: nombre('formations'), suffix: '', label: 'Formations'),
     DashboardKeyFigure(value: nombre('regions'), suffix: '', label: 'Régions couvertes'),
-    const DashboardKeyFigure(value: 24, suffix: '/7', label: 'Assistant IA'),
+    DashboardKeyFigure(value: nombre('offres'), suffix: '', label: 'Offres en cours'),
   ];
 });

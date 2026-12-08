@@ -22,6 +22,10 @@ class JobController extends Controller
             'type' => ['sometimes', 'in:emploi,stage,alternance,formation,bourse,concours'],
             'niveau_requis' => ['sometimes', 'string'],
             'date_limite_avant' => ['sometimes', 'date'],
+            // Recherche libre (poste, entreprise, domaine…) : chaque mot doit apparaître.
+            'q' => ['sometimes', 'string', 'max:120'],
+            // Publiées depuis N jours (date de publication, sinon date de collecte).
+            'publie_depuis' => ['sometimes', 'integer', 'min:1', 'max:365'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
 
@@ -32,6 +36,21 @@ class JobController extends Controller
             ->deType($request->query('type'))
             ->when($request->query('niveau_requis'), fn ($q, $n) => $q->where('niveau_requis', $n))
             ->when($request->query('date_limite_avant'), fn ($q, $d) => $q->where('date_limite', '<=', $d))
+            ->when($request->query('q'), function ($q, $terme) {
+                foreach (preg_split('/\s+/', trim($terme)) as $mot) {
+                    if (mb_strlen($mot) < 2) {
+                        continue;
+                    }
+                    $q->where(fn ($w) => $w->whereLike('intitule', "%{$mot}%")
+                        ->orWhereLike('entreprise', "%{$mot}%")
+                        ->orWhereLike('domaine', "%{$mot}%")
+                        ->orWhereLike('description', "%{$mot}%"));
+                }
+            })
+            ->when($request->integer('publie_depuis'), fn ($q, $jours) => $q->whereRaw(
+                'COALESCE(date_publication, DATE(date_collecte), DATE(date_indexation)) >= ?',
+                [now()->subDays($jours)->toDateString()]
+            ))
             // Plus récentes d'abord. Les offres trouvées par la veille Tavily sur les sites
             // d'emploi n'ont pas toujours de date de publication : on prend alors leur date
             // de collecte, sinon MySQL les rangerait tout en bas (NULL en dernier).

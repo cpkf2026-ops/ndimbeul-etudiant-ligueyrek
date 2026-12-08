@@ -21,6 +21,8 @@ abstract interface class JobRemoteDataSource {
     JobType? type,
     String? niveauRequis,
     DateTime? dateLimiteAvant,
+    String? q,
+    int? publieDepuis,
     int page = 1,
     int perPage = 20,
   });
@@ -47,6 +49,8 @@ class JobRemoteDataSourceImpl implements JobRemoteDataSource {
     JobType? type,
     String? niveauRequis,
     DateTime? dateLimiteAvant,
+    String? q,
+    int? publieDepuis,
     int page = 1,
     int perPage = 20,
   }) async {
@@ -60,6 +64,8 @@ class JobRemoteDataSourceImpl implements JobRemoteDataSource {
           if (niveauRequis != null) 'niveau_requis': niveauRequis,
           if (dateLimiteAvant != null)
             'date_limite_avant': DateFormat('yyyy-MM-dd').format(dateLimiteAvant),
+          if (q != null && q.isNotEmpty) 'q': q,
+          if (publieDepuis != null) 'publie_depuis': publieDepuis,
           'page': page,
           'per_page': perPage,
         },

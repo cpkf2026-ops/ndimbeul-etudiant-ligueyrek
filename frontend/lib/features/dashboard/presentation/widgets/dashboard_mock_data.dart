@@ -24,14 +24,18 @@ class DashboardUniversity {
     required this.nom,
     required this.sousTitre,
     required this.imageUrl,
-    required this.nbFormations,
+    required this.recherche,
   });
 
   final String id;
   final String nom;
   final String sousTitre;
   final String imageUrl;
-  final int nbFormations;
+
+  /// Nom réel en base : un clic ouvre la liste des universités filtrée sur ce nom.
+  /// (Les anciens identifiants « univ_ucad »… n'existent pas dans l'API réelle -> 404,
+  /// et les nombres de formations affichés étaient inventés : retirés.)
+  final String recherche;
 }
 
 final List<DashboardActuality> kMockActualites = [
@@ -65,35 +69,35 @@ final List<DashboardUniversity> kMockUniversities = [
     nom: 'UCAD',
     sousTitre: 'Cheikh Anta Diop University',
     imageUrl: AppImages.campusUcadReal,
-    nbFormations: 132,
+    recherche: 'Cheikh Anta Diop',
   ),
   DashboardUniversity(
     id: 'univ_isep_thies',
     nom: 'ISEP Thiès',
     sousTitre: 'Institut Supérieur',
     imageUrl: AppImages.isepThiesAtelier,
-    nbFormations: 24,
+    recherche: 'ISEP-Thiès',
   ),
   DashboardUniversity(
     id: 'univ_esp',
     nom: 'ESP',
     sousTitre: 'École Sup. Polytechnique',
     imageUrl: AppImages.campusEspReal,
-    nbFormations: 41,
+    recherche: 'Polytechnique de Dakar',
   ),
   DashboardUniversity(
     id: 'univ_ugb',
     nom: 'UGB',
     sousTitre: 'Gaston Berger',
     imageUrl: AppImages.campusUgbReal,
-    nbFormations: 78,
+    recherche: 'Gaston Berger',
   ),
   DashboardUniversity(
     id: 'univ_uam',
     nom: 'UAM',
     sousTitre: 'Amadou Mahtar Mbow',
     imageUrl: AppImages.etudiantsDakar,
-    nbFormations: 30,
+    recherche: 'Amadou Mahtar Mbow',
   ),
 ];
 
@@ -118,41 +122,6 @@ const List<DashboardKeyFigure> kKeyFigures = [
   DashboardKeyFigure(value: 50, suffix: '+', label: 'Établissements'),
   DashboardKeyFigure(value: 1200, suffix: '+', label: 'Formations'),
   DashboardKeyFigure(value: 14, suffix: '', label: 'Régions couvertes'),
-  DashboardKeyFigure(value: 24, suffix: '/7', label: 'Assistant IA'),
+  DashboardKeyFigure(value: 0, suffix: '', label: 'Offres en cours'),
 ];
 
-/// Avis d'utilisateur (contenu d'illustration).
-class DashboardTestimonial {
-  const DashboardTestimonial({
-    required this.name,
-    required this.profile,
-    required this.quote,
-  });
-  final String name;
-  final String profile;
-  final String quote;
-}
-
-const List<DashboardTestimonial> kTestimonials = [
-  DashboardTestimonial(
-    name: 'Awa D.',
-    profile: 'Bachelière S2 — Thiès',
-    quote:
-        "La simulation du bac m'a montré les filières accessibles avec ma moyenne. "
-        "J'ai trouvé ma licence en informatique en quelques minutes.",
-  ),
-  DashboardTestimonial(
-    name: 'Moussa N.',
-    profile: 'Étudiant en L3 — UGB',
-    quote:
-        "Grâce aux alertes, je n'ai raté aucune bourse cette année. "
-        "L'assistant IA répond même à 2h du matin !",
-  ),
-  DashboardTestimonial(
-    name: 'Fatou S.',
-    profile: 'Diplômée — Dakar',
-    quote:
-        "J'ai décroché mon premier stage via les offres de la plateforme. "
-        "Tout est centralisé, c'est un vrai gain de temps.",
-  ),
-];

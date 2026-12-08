@@ -11,6 +11,8 @@ class GetJobsParams {
     this.type,
     this.niveauRequis,
     this.dateLimiteAvant,
+    this.q,
+    this.publieDepuis,
     this.page = 1,
     this.perPage = 20,
   });
@@ -20,6 +22,12 @@ class GetJobsParams {
   final JobType? type;
   final String? niveauRequis;
   final DateTime? dateLimiteAvant;
+
+  /// Recherche libre (poste, entreprise, domaine…).
+  final String? q;
+
+  /// Offres publiées depuis N jours.
+  final int? publieDepuis;
   final int page;
   final int perPage;
 }
@@ -35,6 +43,8 @@ class GetJobs implements UseCase<JobPage, GetJobsParams> {
         type: params.type,
         niveauRequis: params.niveauRequis,
         dateLimiteAvant: params.dateLimiteAvant,
+        q: params.q,
+        publieDepuis: params.publieDepuis,
         page: params.page,
         perPage: params.perPage,
       );

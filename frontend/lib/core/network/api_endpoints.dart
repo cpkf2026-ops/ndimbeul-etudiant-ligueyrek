@@ -10,6 +10,10 @@ abstract final class ApiEndpoints {
   static const String socialEchange = '/auth/social/echange';
   /// Mot de passe Ndimbeul choisi après une 1re connexion Google/Facebook/Microsoft.
   static const String choisirMotDePasse = '/profile/mot-de-passe';
+  /// PUT : changer son mot de passe (mot de passe actuel exigé). Même chemin que
+  /// [choisirMotDePasse] (POST, après une 1re connexion Google/Facebook/Microsoft).
+  static const String changerMotDePasse = '/profile/mot-de-passe';
+  static const String changerEmail = '/profile/email';
   static String socialRedirection(String fournisseur) => '/auth/social/$fournisseur/redirection';
   static const String refresh = '/auth/refresh';
   static const String logout = '/auth/logout';

@@ -62,10 +62,15 @@ const List<NavDestination> kSidebarNavDestinations = [
 /// Entrées visibles pour [role] — même règle que [mainNavDestinationsFor]
 /// (Orientation masquée pour les statuts qui n'en ont pas l'usage), plus
 /// Emploi & Stages masqué pour les lycéens (`UserRole.voitEmplois`).
-List<NavDestination> sidebarNavDestinationsFor(UserRole? role) => [
+///
+/// Visiteur non connecté ([invite]) : seul l'Accueil est accessible, le reste du menu
+/// est masqué (connexion / inscription dans le header commun).
+List<NavDestination> sidebarNavDestinationsFor(UserRole? role, {bool invite = false}) => [
       for (final dest in kSidebarNavDestinations)
-        if ((dest.branchIndex != 1 || (role?.voitOrientation ?? true)) &&
-            (dest.branchIndex != 4 || (role?.voitEmplois ?? true)))
+        if (invite
+            ? dest.branchIndex == 0
+            : (dest.branchIndex != 1 || (role?.voitOrientation ?? true)) &&
+                (dest.branchIndex != 4 || (role?.voitEmplois ?? true)))
           dest,
     ];
 
@@ -139,9 +144,9 @@ class SidebarNav extends StatelessWidget {
           Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              itemCount: sidebarNavDestinationsFor(role).length,
+              itemCount: sidebarNavDestinationsFor(role, invite: isGuest).length,
               itemBuilder: (context, index) {
-                final dest = sidebarNavDestinationsFor(role)[index];
+                final dest = sidebarNavDestinationsFor(role, invite: isGuest)[index];
                 final selected = dest.branchIndex == currentIndex;
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 4),
@@ -275,9 +280,9 @@ class _CompactSidebarNav extends StatelessWidget {
           const SizedBox(height: 12),
           Expanded(
             child: ListView.builder(
-              itemCount: sidebarNavDestinationsFor(role).length,
+              itemCount: sidebarNavDestinationsFor(role, invite: isGuest).length,
               itemBuilder: (context, index) {
-                final dest = sidebarNavDestinationsFor(role)[index];
+                final dest = sidebarNavDestinationsFor(role, invite: isGuest)[index];
                 final selected = dest.branchIndex == currentIndex;
                 return Padding(
                   padding: const EdgeInsets.symmetric(

@@ -29,7 +29,20 @@ class RegionDropdownChip extends StatelessWidget {
     required this.onSelected,
     this.regions = kSenegalRegions,
     this.allLabel = 'Tout le Sénégal',
+    this.icon = Icons.place_rounded,
+    this.placeholder = 'Région',
+    this.tooltip = 'Choisir une région',
+    this.labelOf,
   });
+
+  /// Réutilisable pour d'autres menus de filtre (ex. date de publication) : icône,
+  /// texte quand rien n'est choisi, info-bulle et libellé affiché pour une valeur.
+  final IconData icon;
+  final String placeholder;
+  final String tooltip;
+  final String Function(String value)? labelOf;
+
+  String _libelle(String value) => labelOf?.call(value) ?? value;
 
   /// Région active, ou null pour "Tout le Sénégal".
   final String? selected;
@@ -47,7 +60,7 @@ class RegionDropdownChip extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            icon ?? Icons.place_outlined,
+            icon ?? this.icon,
             size: 18,
             color: isSelected ? AppColors.primary : AppColors.textSecondary,
           ),
@@ -75,7 +88,7 @@ class RegionDropdownChip extends StatelessWidget {
     final fg = active ? Colors.white : AppColors.primary;
 
     return PopupMenuButton<String>(
-      tooltip: 'Choisir une région',
+      tooltip: tooltip,
       onSelected: (value) => onSelected(value.isEmpty ? null : value),
       position: PopupMenuPosition.under,
       offset: const Offset(0, 8),
@@ -87,7 +100,7 @@ class RegionDropdownChip extends StatelessWidget {
       itemBuilder: (context) => [
         _item('', allLabel, icon: Icons.public_rounded),
         const PopupMenuDivider(height: 8),
-        for (final region in regions) _item(region, region),
+        for (final region in regions) _item(region, _libelle(region)),
       ],
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
@@ -108,12 +121,12 @@ class RegionDropdownChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.place_rounded, size: 17, color: active ? AppColors.accent : fg),
+            Icon(icon, size: 17, color: active ? AppColors.accent : fg),
             const SizedBox(width: 5),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 120),
               child: Text(
-                selected ?? 'Région',
+                selected != null ? _libelle(selected!) : placeholder,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: fg),

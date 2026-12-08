@@ -8,8 +8,10 @@ import '../../../../shared/constants/app_images.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../shared/extensions/context_extensions.dart';
+import '../../../../shared/widgets/barre_pagination.dart';
 import '../../../../shared/widgets/content_max_width.dart';
 import '../../../../shared/widgets/empty_state.dart';
+import '../../../../shared/widgets/filtres.dart';
 import '../../../../shared/widgets/gradient_page_header.dart';
 import '../../../../shared/widgets/region_dropdown_chip.dart';
 import '../../../../shared/widgets/responsive_grid.dart';
@@ -21,6 +23,16 @@ import '../widgets/job_card.dart';
 import '../../../../shared/widgets/bouton_actualiser.dart';
 import '../../../../shared/widgets/bouton_retour.dart';
 import '../widgets/job_type_style.dart';
+
+/// Hauteur commune de toutes les cartes d'offre de la grille.
+const double _hauteurCarte = 196;
+
+/// Filtre « date de publication » : valeur (jours) -> libellé.
+const Map<String, String> _periodes = {
+  '1': 'Dernières 24 h',
+  '7': '7 derniers jours',
+  '30': '30 derniers jours',
+};
 
 class JobListScreen extends ConsumerStatefulWidget {
   const JobListScreen({super.key});
@@ -36,13 +48,7 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
   @override
   void initState() {
     super.initState();
-    _searchController.text = ref.read(jobFiltersProvider).domaine ?? '';
-    _scrollController.addListener(() {
-      if (_scrollController.position.pixels >=
-          _scrollController.position.maxScrollExtent - 300) {
-        ref.read(jobListProvider.notifier).loadMore();
-      }
-    });
+    _searchController.text = ref.read(jobFiltersProvider).q ?? '';
   }
 
   @override
@@ -55,20 +61,35 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
   String? _failureMessage(Object error) =>
       error is Failure ? error.message : 'Une erreur est survenue.';
 
-  // `JobFilters.copyWith` ne sait pas remettre un champ à null — on
-  // reconstruit donc l'objet explicitement pour pouvoir désélectionner.
-  void _setFilters({
-    required String? domaine,
-    required String? region,
-    required JobType? type,
-  }) {
-    ref.read(jobFiltersProvider.notifier).state =
-        JobFilters(domaine: domaine, region: region, type: type);
-  }
+  void _setFilters(JobFilters filters) => ref.read(jobFiltersProvider.notifier).state = filters;
+
+  /// Copie des filtres actuels avec un champ changé (null autorisé pour retirer un filtre).
+  JobFilters _avec(
+    JobFilters f, {
+    Object? q = _inchange,
+    Object? region = _inchange,
+    Object? type = _inchange,
+    Object? publieDepuis = _inchange,
+  }) =>
+      JobFilters(
+        q: identical(q, _inchange) ? f.q : q as String?,
+        region: identical(region, _inchange) ? f.region : region as String?,
+        type: identical(type, _inchange) ? f.type : type as JobType?,
+        publieDepuis:
+            identical(publieDepuis, _inchange) ? f.publieDepuis : publieDepuis as int?,
+      );
 
   void _resetFilters() {
     _searchController.clear();
-    _setFilters(domaine: null, region: null, type: null);
+    _setFilters(const JobFilters());
+  }
+
+  void _allerALaPage(int page) {
+    ref.read(jobListProvider.notifier).allerALaPage(page);
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(0,
+          duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+    }
   }
 
   @override
@@ -82,8 +103,7 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
       }
     });
     final filters = ref.watch(jobFiltersProvider);
-    final hasFilters =
-        filters.domaine != null || filters.region != null || filters.type != null;
+    final hasFilters = filters.actifs;
     final horizontal = context.pageHorizontalPadding;
 
     return Scaffold(
@@ -109,8 +129,8 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
                   eyebrow: 'Carrière',
                   straightTitle: 'Emplois, stages',
                   accentTitle: '& bourses',
-                  subtitle: 'Les meilleures opportunités au Sénégal, vérifiées et mises à jour '
-                      'chaque jour.',
+                  subtitle: 'Offres collectées automatiquement sur des sites d\'emploi et des sources '
+                      'officielles, avec le lien vers l\'annonce d\'origine.',
                   actions: [
                     HeaderIconButton(
                       icon: Icons.refresh_rounded,
@@ -124,24 +144,36 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
                     ),
                   ],
                   bottom: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 680),
-                    child: _HeaderSearch(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: ChampRechercheFiltre(
                       controller: _searchController,
-                      region: filters.region,
+                      hint: 'Poste, entreprise, domaine…',
                       onSubmitted: (value) => _setFilters(
-                        domaine: value.trim().isEmpty ? null : value.trim(),
-                        region: filters.region,
-                        type: filters.type,
+                        _avec(filters, q: value.trim().isEmpty ? null : value.trim()),
                       ),
                       onClear: () {
                         _searchController.clear();
-                        _setFilters(domaine: null, region: filters.region, type: filters.type);
+                        _setFilters(_avec(filters, q: null));
                       },
-                      onRegionSelected: (region) => _setFilters(
-                        domaine: filters.domaine,
-                        region: region,
-                        type: filters.type,
-                      ),
+                      actions: [
+                        RegionDropdownChip(
+                          selected: filters.region,
+                          onSelected: (region) => _setFilters(_avec(filters, region: region)),
+                        ),
+                        if (!context.isMobile)
+                          RegionDropdownChip(
+                            selected: filters.publieDepuis?.toString(),
+                            regions: _periodes.keys.toList(),
+                            labelOf: (v) => _periodes[v] ?? v,
+                            allLabel: 'Toutes les dates',
+                            placeholder: 'Date',
+                            tooltip: 'Date de publication',
+                            icon: Icons.event_rounded,
+                            onSelected: (v) => _setFilters(
+                              _avec(filters, publieDepuis: v == null ? null : int.parse(v)),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ),
@@ -151,37 +183,40 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
               child: ContentMaxWidth(
                 child: SectionReveal(
                   delay: const Duration(milliseconds: 80),
-                  child: SizedBox(
-                    height: 64,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      padding: EdgeInsets.fromLTRB(horizontal, 16, horizontal, 6),
-                      children: [
-                        _TypePill(
-                          label: 'Toutes',
-                          icon: Icons.apps_rounded,
-                          color: AppColors.primary,
-                          selected: filters.type == null,
+                  child: RangeePastilles(
+                    padding: EdgeInsets.fromLTRB(horizontal, 12, horizontal, 0),
+                    children: [
+                      PastilleFiltre(
+                        label: 'Toutes',
+                        icon: Icons.apps_rounded,
+                        selected: filters.type == null,
+                        onTap: () => _setFilters(_avec(filters, type: null)),
+                      ),
+                      for (final type in JobType.values)
+                        PastilleFiltre(
+                          label: type.label,
+                          icon: type.icon,
+                          color: type.color,
+                          selected: filters.type == type,
                           onTap: () => _setFilters(
-                            domaine: filters.domaine,
-                            region: filters.region,
-                            type: null,
+                            _avec(filters, type: filters.type == type ? null : type),
                           ),
                         ),
-                        for (final type in JobType.values)
-                          _TypePill(
-                            label: type.label,
-                            icon: type.icon,
-                            color: type.color,
-                            selected: filters.type == type,
-                            onTap: () => _setFilters(
-                              domaine: filters.domaine,
-                              region: filters.region,
-                              type: filters.type == type ? null : type,
-                            ),
+                      // Téléphone : la date de publication est ici (la barre de recherche est étroite).
+                      if (context.isMobile)
+                        RegionDropdownChip(
+                          selected: filters.publieDepuis?.toString(),
+                          regions: _periodes.keys.toList(),
+                          labelOf: (v) => _periodes[v] ?? v,
+                          allLabel: 'Toutes les dates',
+                          placeholder: 'Date',
+                          tooltip: 'Date de publication',
+                          icon: Icons.event_rounded,
+                          onSelected: (v) => _setFilters(
+                            _avec(filters, publieDepuis: v == null ? null : int.parse(v)),
                           ),
-                      ],
-                    ),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -221,7 +256,7 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
                 ),
               ),
             ),
-            if (filters.region != null || filters.domaine != null)
+            if (filters.region != null || filters.q != null || filters.publieDepuis != null)
               SliverToBoxAdapter(
                 child: ContentMaxWidth(
                   child: Padding(
@@ -230,22 +265,27 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        if (filters.domaine != null)
-                          _ActiveFilterChip(
+                        if (filters.q != null)
+                          PuceFiltreActif(
                             icon: Icons.search_rounded,
-                            label: '« ${filters.domaine} »',
+                            label: '« ${filters.q} »',
                             onRemove: () {
                               _searchController.clear();
-                              _setFilters(
-                                  domaine: null, region: filters.region, type: filters.type);
+                              _setFilters(_avec(filters, q: null));
                             },
                           ),
                         if (filters.region != null)
-                          _ActiveFilterChip(
+                          PuceFiltreActif(
                             icon: Icons.place_rounded,
                             label: filters.region!,
-                            onRemove: () => _setFilters(
-                                domaine: filters.domaine, region: null, type: filters.type),
+                            onRemove: () => _setFilters(_avec(filters, region: null)),
+                          ),
+                        if (filters.publieDepuis != null)
+                          PuceFiltreActif(
+                            icon: Icons.event_rounded,
+                            label: _periodes['${filters.publieDepuis}'] ??
+                                'Depuis ${filters.publieDepuis} j',
+                            onRemove: () => _setFilters(_avec(filters, publieDepuis: null)),
                           ),
                       ],
                     ),
@@ -253,12 +293,16 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
                 ),
               ),
             jobsAsync.when(
+              skipLoadingOnReload: false,
+              skipLoadingOnRefresh: false,
               loading: () => SliverToBoxAdapter(
                 child: ContentMaxWidth(
                   child: Padding(
                     padding: EdgeInsets.symmetric(horizontal: horizontal),
                     child: ResponsiveGrid(
                       desktopColumns: 2,
+                      spacing: 14,
+                      runSpacing: 14,
                       children: List.generate(4, (_) => const _JobCardSkeleton()),
                     ),
                   ),
@@ -290,6 +334,7 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
 
                 Widget cardFor(OffreEmploi job) => JobCard(
                       job: job,
+                      hauteurFixe: _hauteurCarte,
                       onTap: () => context.push(RoutePaths.jobDetailPath(job.id)),
                       onFavoriteTap: () async {
                         final failure =
@@ -318,18 +363,14 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
                                 ),
                             ],
                           ),
-                          if (page.hasMore)
-                            const Padding(
-                              padding: EdgeInsets.only(top: AppSpacing.lg),
-                              child: SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ),
+                          const SizedBox(height: AppSpacing.lg),
+                          BarrePagination(
+                            pageCourante: page.currentPage,
+                            dernierePage: page.lastPage,
+                            total: page.total,
+                            chargement: jobsAsync.isLoading,
+                            onPage: _allerALaPage,
+                          ),
                         ],
                       ),
                     ),
@@ -344,189 +385,8 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
   }
 }
 
-class _HeaderSearch extends StatelessWidget {
-  const _HeaderSearch({
-    required this.controller,
-    required this.region,
-    required this.onSubmitted,
-    required this.onClear,
-    required this.onRegionSelected,
-  });
-
-  final TextEditingController controller;
-  final String? region;
-  final ValueChanged<String> onSubmitted;
-  final VoidCallback onClear;
-  /// Région choisie dans le menu déroulant — null = tout le Sénégal.
-  final ValueChanged<String?> onRegionSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          const SizedBox(width: 10),
-          const Icon(Icons.search_rounded, color: AppColors.textSecondary),
-          const SizedBox(width: 8),
-          Expanded(
-            child: ValueListenableBuilder<TextEditingValue>(
-              valueListenable: controller,
-              builder: (context, value, _) => TextField(
-                controller: controller,
-                onSubmitted: onSubmitted,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: 'Poste, domaine, entreprise…',
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  filled: false,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                  suffixIcon: value.text.isEmpty
-                      ? null
-                      : IconButton(
-                          onPressed: onClear,
-                          icon: const Icon(Icons.close_rounded, size: 18),
-                          color: AppColors.textSecondary,
-                        ),
-                ),
-              ),
-            ),
-          ),
-          RegionDropdownChip(
-            selected: region,
-            onSelected: onRegionSelected,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TypePill extends StatelessWidget {
-  const _TypePill({
-    required this.label,
-    required this.icon,
-    required this.color,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final Color color;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-        decoration: BoxDecoration(
-          color: selected ? color : AppColors.surface,
-          borderRadius: BorderRadius.circular(100),
-          border: Border.all(color: selected ? color : AppColors.border),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: color.withValues(alpha: 0.3),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ]
-              : null,
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(100),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(
-                children: [
-                  Icon(icon, size: 16, color: selected ? Colors.white : color),
-                  const SizedBox(width: 6),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: selected ? Colors.white : AppColors.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ActiveFilterChip extends StatelessWidget {
-  const _ActiveFilterChip({
-    required this.icon,
-    required this.label,
-    required this.onRemove,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
-      decoration: BoxDecoration(
-        color: AppColors.greenSoft,
-        borderRadius: BorderRadius.circular(100),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: AppColors.primary),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.primary,
-            ),
-          ),
-          const SizedBox(width: 2),
-          InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onRemove,
-            child: const Padding(
-              padding: EdgeInsets.all(3),
-              child: Icon(Icons.close_rounded, size: 15, color: AppColors.primary),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+/// Marqueur « champ non modifié » pour [_JobListScreenState._avec].
+const Object _inchange = Object();
 
 class _JobCardSkeleton extends StatelessWidget {
   const _JobCardSkeleton();
@@ -534,6 +394,7 @@ class _JobCardSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      height: _hauteurCarte,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,

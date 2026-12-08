@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Formation;
+use App\Models\OffreEmploi;
 use App\Models\Universite;
 use Illuminate\Http\JsonResponse;
 
@@ -26,6 +27,8 @@ class StatsController extends Controller
                     ->count(),
                 'regions' => (clone $actives)->whereNotNull('region')->where('region', '!=', '')
                     ->distinct()->count('region'),
+                // Offres en cours (non expirées) : chiffre vérifiable, à la place de « 24/7 ».
+                'offres' => OffreEmploi::query()->actives()->count(),
             ],
         ]);
     }

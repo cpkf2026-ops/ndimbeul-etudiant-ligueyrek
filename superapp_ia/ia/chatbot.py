@@ -489,9 +489,15 @@ def _etablissements_pour_un_domaine(question):
 
     from veille import lieux
 
+    from recommandations import metiers
+
     mots = set(cache.normaliser_texte(question).split())
     demandes = thesaurus.domaines_du_texte(question)
-    if not demandes or not mots & _MOTS_INTENTION_ETUDES or etablissements_chat.trouver(question):
+    # Métier précis (« business analyst ») : seulement les formations en lien direct, jamais
+    # tout le domaine large où un de ses mots est rangé (« business » -> gestion, RH…).
+    analyse = metiers.analyser(question, mode_precis=False)
+    precis = analyse.mode == 'metier'
+    if (not demandes and not precis) or not mots & _MOTS_INTENTION_ETUDES or etablissements_chat.trouver(question):
         return None
     statut = 'prive' if mots & {'prive', 'privee', 'prives', 'privees'} else (
         'public' if mots & {'public', 'publique', 'publics', 'publiques', 'etat'} else None)
@@ -515,9 +521,15 @@ def _etablissements_pour_un_domaine(question):
     par_etab = {}
     for c in candidats:
         texte_c = scoring._texte_formation(c)
-        communs = thesaurus.domaines_du_texte(texte_c) & demandes
-        if not communs:
-            continue
+        if precis:
+            if not metiers.correspond(analyse, f"{c.intitule} {getattr(c, 'domaine', '') or ''}",
+                                      getattr(c, 'debouches', '') or ''):
+                continue
+            communs = {analyse.libelle}
+        else:
+            communs = thesaurus.domaines_du_texte(texte_c) & demandes
+            if not communs:
+                continue
         u = c.universite
         if statut and getattr(u, 'type', None) != statut:
             continue
@@ -531,6 +543,9 @@ def _etablissements_pour_un_domaine(question):
         if c.intitule not in entree['intitules']:
             entree['intitules'].append(c.intitule)
     if not par_etab:
+        if precis:
+            proches = sorted(thesaurus.libelle(d) for d in demandes)
+            return {'reponse': metiers.message_sans_correspondance(analyse, proches), 'sources': []}
         return None
     # TOUS les établissements du domaine (pas seulement les premiers), regroupés par ville :
     # Dakar d'abord (le plus grand nombre), puis les autres villes par ordre alphabétique.
@@ -541,7 +556,7 @@ def _etablissements_pour_un_domaine(question):
     ordre = sorted(groupes, key=lambda r: (r != 'Dakar', r == 'Autres', r))
     nb_programmes = 1 if len(tous) > NB_ETABLISSEMENTS_DETAILLES else 2
 
-    libelle = ', '.join(sorted(thesaurus.libelle(d).lower() for d in demandes))
+    libelle = analyse.libelle if precis else ', '.join(sorted(thesaurus.libelle(d).lower() for d in demandes))
     precisions = ' '.join(filter(None, [{'prive': 'privés', 'public': 'publics'}.get(statut),
                                         f'à {nom_ville}' if nom_ville else None]))
     blocs = []
@@ -554,8 +569,11 @@ def _etablissements_pour_un_domaine(question):
                           + ', '.join(e['intitules'][:nb_programmes]))
         blocs.append(f"📍 {region} ({len(groupes[region])}) :\n" + '\n'.join(lignes))
     return {
-        'reponse': (f"Pour étudier en {libelle}, voici les {len(tous)} établissements "
-                    f"{precisions + ' ' if precisions else ''}qui proposent ce domaine d'après nos fiches :\n\n"
+        'reponse': (((f"Pour devenir {libelle.lower()}, voici les {len(tous)} établissements "
+                      f"{precisions + ' ' if precisions else ''}qui proposent une formation en lien direct "
+                      "d'après nos fiches :\n\n") if precis else
+                     (f"Pour étudier en {libelle}, voici les {len(tous)} établissements "
+                      f"{precisions + ' ' if precisions else ''}qui proposent ce domaine d'après nos fiches :\n\n"))
                     + '\n\n'.join(blocs)
                     + "\n\nOuvre leur fiche (onglet Universités) pour les conditions d'admission et les contacts."),
         'sources': [{'titre': e['u'].nom, 'url': getattr(e['u'], 'site_web_officiel', None) or None}
@@ -749,7 +767,7 @@ def repondre(message, conversation_id=None, utilisateur_id=None, profil=None, hi
     # demandes de reformulation, hors sujet. Les formules simples (salut, merci, au revoir) et
     # « est-ce fiable ? » gardent leur réponse instantanée par règles.
     via_agent = intention in (intentions.QUESTION, intentions.PAS_COMPRIS, intentions.AVIS, intentions.HORS_SUJET)
-    cle_agent = cache.cle('chat:agent', message) if via_agent and not historique else None
+    cle_agent = cache.cle('chat:agent:v2', message) if via_agent and not historique else None
     reponse_agent = None
     if via_agent:
         reponse_agent = cache.lire(cle_agent) if cle_agent else None
@@ -775,7 +793,7 @@ def repondre(message, conversation_id=None, utilisateur_id=None, profil=None, hi
     else:
         # Le cache n'est utilisé que pour une question posée en début de conversation :
         # une question de suivi (« et pour l'UGB ? ») dépend de l'historique.
-        cle = cache.cle('chat', message) if not historique else None
+        cle = cache.cle('chat:v2', message) if not historique else None
         en_cache = cache.lire(cle) if cle else None
         if en_cache:
             resultat.update(en_cache, depuis_cache=True)

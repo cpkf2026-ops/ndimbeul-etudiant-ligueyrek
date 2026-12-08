@@ -145,6 +145,12 @@ class AuthNotifier extends AsyncNotifier<User?> {
     state = AsyncValue.data(utilisateur);
   }
 
+  /// Nouvelle adresse e-mail enregistrée depuis le Profil (voir CompteRemoteDataSource).
+  void mettreAJourEmail(String email) {
+    final actuel = state.valueOrNull;
+    if (actuel != null) state = AsyncValue.data(actuel.copyWith(email: email));
+  }
+
   Future<void> logout() async {
     await ref.read(logoutUseCaseProvider).call(const NoParams());
     state = const AsyncValue.data(null);

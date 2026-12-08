@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\Admin\UserAdminController;
 use App\Http\Controllers\Api\V1\AiProxyController;
 use App\Http\Controllers\Api\V1\AlertController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CompteController;
 use App\Http\Controllers\Api\V1\FormationController;
 use App\Http\Controllers\Api\V1\JobController;
 use App\Http\Controllers\Api\V1\MediaController;
@@ -69,6 +70,11 @@ Route::prefix('v1')->group(function () {
         Route::post('/profile/complete', [ProfileController::class, 'complete']);
         // Mot de passe Ndimbeul choisi après une 1re connexion Google/Facebook/Microsoft.
         Route::post('/profile/mot-de-passe', [SocialAuthController::class, 'choisirMotDePasse']);
+        // Sécurité du compte (page Profil) : mot de passe actuel exigé pour les deux.
+        Route::put('/profile/mot-de-passe', [CompteController::class, 'changerMotDePasse'])
+            ->middleware('throttle:10,1');
+        Route::post('/profile/email', [CompteController::class, 'changerEmail'])
+            ->middleware('throttle:10,1');
     });
 
     // Chiffres clés de l'accueil (comptés dans la base, publics).

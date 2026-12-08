@@ -18,7 +18,12 @@ class JobCard extends StatefulWidget {
     required this.job,
     required this.onTap,
     this.onFavoriteTap,
+    this.hauteurFixe,
   });
+
+  /// Hauteur imposée (grilles) : toutes les cartes ont alors la même taille, le pied de
+  /// carte reste collé en bas. Null = hauteur naturelle (listes horizontales…).
+  final double? hauteurFixe;
 
   final OffreEmploi job;
   final VoidCallback onTap;
@@ -37,7 +42,9 @@ class _JobCardState extends State<JobCard> {
     final typeColor = job.type.color;
     final deadline = deadlineBadge(job);
 
-    return MouseRegion(
+    return SizedBox(
+      height: widget.hauteurFixe,
+      child: MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: AnimatedContainer(
@@ -68,6 +75,7 @@ class _JobCardState extends State<JobCard> {
                 padding: const EdgeInsets.fromLTRB(16, 16, 10, 14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: widget.hauteurFixe != null ? MainAxisSize.max : MainAxisSize.min,
                   children: [
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -132,20 +140,24 @@ class _JobCardState extends State<JobCard> {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
+                    // Une seule ligne d'étiquettes (texte coupé si trop long) : hauteur stable.
+                    Row(
                       children: [
-                        _Tag(icon: Icons.place_rounded, label: job.region),
-                        _Tag(
-                          icon: Icons.workspace_premium_rounded,
-                          label: job.niveauRequis ?? 'Tous niveaux',
+                        Flexible(child: _Tag(icon: Icons.place_rounded, label: job.region)),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: _Tag(
+                            icon: Icons.workspace_premium_rounded,
+                            label: job.niveauRequis ?? 'Tous niveaux',
+                          ),
                         ),
-                        if (job.domaine.isNotEmpty)
-                          _Tag(icon: Icons.category_rounded, label: job.domaine),
+                        if (job.domaine.isNotEmpty) ...[
+                          const SizedBox(width: 6),
+                          Flexible(child: _Tag(icon: Icons.category_rounded, label: job.domaine)),
+                        ],
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    if (widget.hauteurFixe != null) const Spacer() else const SizedBox(height: 14),
                     Container(height: 1, color: AppColors.divider),
                     const SizedBox(height: 12),
                     Padding(
@@ -226,6 +238,7 @@ class _JobCardState extends State<JobCard> {
           ),
         ),
       ),
+      ),
     );
   }
 }
@@ -290,8 +303,7 @@ class _Tag extends StatelessWidget {
         children: [
           Icon(icon, size: 13, color: AppColors.textSecondary),
           const SizedBox(width: 4),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 160),
+          Flexible(
             child: Text(
               label,
               maxLines: 1,

@@ -53,21 +53,39 @@ class UniversityFilters {
 final universityFiltersProvider =
     StateProvider<UniversityFilters>((ref) => const UniversityFilters());
 
+/// Établissements par page (filtrage ET pagination côté serveur : on ne charge plus tout
+/// le catalogue, ce qui rendait le filtre public/privé lent).
+const int kUniversitesParPage = 24;
+
 class UniversityListNotifier extends AsyncNotifier<PaginatedResult<Universite>> {
   @override
   Future<PaginatedResult<Universite>> build() async {
+    // Un changement de filtre relance le build : retour à la page 1.
     final filters = ref.watch(universityFiltersProvider);
+    return _charger(filters, 1);
+  }
+
+  Future<PaginatedResult<Universite>> _charger(UniversityFilters filters, int page) async {
     final result = await ref.read(getUniversitiesUseCaseProvider).call(
           GetUniversitiesParams(
             region: filters.region,
             type: filters.type,
             q: filters.q,
-            // Catalogue centralisé : ~210 établissements, servis en une page
-            // (le back-office Laravel plafonne per_page à 300).
-            perPage: 300,
+            page: page,
+            perPage: kUniversitesParPage,
           ),
         );
     return result.fold((failure) => throw failure, (page) => page);
+  }
+
+  /// Affiche la page [page] (pagination par numéros).
+  Future<void> allerALaPage(int page) async {
+    final actuelle = state.valueOrNull;
+    if (actuelle == null || page < 1 || page > actuelle.lastPage || page == actuelle.currentPage) {
+      return;
+    }
+    state = const AsyncValue<PaginatedResult<Universite>>.loading().copyWithPrevious(state);
+    state = await AsyncValue.guard(() => _charger(ref.read(universityFiltersProvider), page));
   }
 
   Future<void> refresh() async {
